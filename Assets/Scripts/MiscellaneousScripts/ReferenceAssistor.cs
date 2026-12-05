@@ -2,7 +2,7 @@
     ReferenceAssistor.cs
     - Used to streamline referencing for certain commonly-used things
     Contributor(s): Jake Schott
-    Last Updated: 11/23/2026
+    Last Updated: 12/4/2026
 */
 
 using System.Collections.Generic;
@@ -41,6 +41,8 @@ public class ReferenceAssistor : MonoBehaviour
 
     public List<GameObject> collectible_items;
 
+    public GameObject valuable_point_map_marker;
+
     public GameObject world_root;
     public GameObject spaceship;
     public Volume camera_settings;
@@ -59,6 +61,7 @@ public class ReferenceAssistor : MonoBehaviour
     public InteractionManager interaction_manager;
     public SeatManager seat_manager;
     public HintsManager hints_manager;
+    public StatTracker stat_tracker;
     public TrainingHandler training_handler;
 
     public static ReferenceAssistor Instance { get; private set; }

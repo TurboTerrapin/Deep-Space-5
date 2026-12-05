@@ -2,7 +2,7 @@
     ManualColorSwitcher.cs
     - Static class used to help switch colors on UI elements in the captain manuals
     Contributor(s): Jake Schott
-    Last Updated: 8/26/2026
+    Last Updated: 11/26/2026
 */
 
 using TMPro;
@@ -13,7 +13,7 @@ public class ManualColorSwitcher
     private static void changeColorHelper(Transform t, Color c)
     {
         //only update color if not a cover up UI element
-        if (t.gameObject.name.CompareTo("CoverUp") == 0)
+        if (t.gameObject.name.Contains("CoverUp"))
         {
             return;
         }

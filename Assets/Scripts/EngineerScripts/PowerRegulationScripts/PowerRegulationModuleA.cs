@@ -2,7 +2,7 @@
     PowerRegulationModuleA.cs
     - Handles the knob-turning mini-game in the engineer position
     Contributor(s): Jake Schott
-    Last Updated: 5/9/2026
+    Last Updated: 11/28/2026
 */
 
 using System.Collections;
@@ -15,27 +15,26 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
     //CLASS CONSTANTS
     private static float STATE_CHANGE_TIME = 0.5f;
     private static float ROTATE_SPEED = 75.0f;
-    private static float[] ARC_STAGE_SIZES = new float[3] { 0.4f, 0.25f, 0.15f };
+    private static float ARC_SIZE = 0.2f;
+    private static float ARC_RESET_TIME = 7.0f;
 
     private string[] CONTROL_NAMES = new string[3] { "PRIMARY SENSOR ANGLE", "SECONDARY SENSOR ANGLE", "TERTIARY SENSOR ANGLE" };
-    private static string INFO_MESSAGE = "Align the corresponding colors to their arcs to complete the module.";
+    private static string INFO_MESSAGE = "Align the corresponding colored arrows to their arcs to complete the module.";
     private List<string> CONTROL_DESCS = new List<string> { "ROTATE LEFT", "ROTATE RIGHT" };
     private List<int> CONTROL_INDEXES = new List<int>() { 4, 5 };
     private List<Button>[] BUTTON_LISTS = new List<Button>[3]{ new List<Button>(), new List<Button>(), new List<Button>() };
 
     public GameObject prsa_display;
-    public List<GameObject> prsa_color_identifiers = null;
     public List<GameObject> prsa_knobs = null;
 
     private PowerRegulator power_regulator;
-    private List<GameObject> color_dots = new List<GameObject>();
+    private List<GameObject> color_arrows = new List<GameObject>();
     private List<GameObject> color_arcs = new List<GameObject>();
 
     private bool currently_active = false;
-    private int stage = 0;
-    private float[] dot_rotations = new float[3] { 0.0f, 0.0f, 0.0f };
+    private float[] arrow_rotations = new float[3] { 0.0f, 0.0f, 0.0f };
     private float[] arc_rotations = new float[3] { 0.0f, 0.0f, 0.0f };
-    private float[] arc_sizes = new float[3] { 0.25f, 0.25f, 0.25f };
+    private Coroutine arc_timer_coroutine = null;
     private Coroutine state_change_coroutine = null;
 
     private List<string> ray_targets = new List<string> { "prsa_knob_green", "prsa_knob_purple", "prsa_knob_orange" };
@@ -57,8 +56,9 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
         power_regulator = GameObject.Find("PowerHandler").GetComponent<PowerRegulator>();
         for (int i = 0; i < 3; i++)
         {
-            color_dots.Add(prsa_display.transform.GetChild(i).GetChild(1).gameObject);
+            color_arrows.Add(prsa_display.transform.GetChild(i).GetChild(1).gameObject);
             color_arcs.Add(prsa_display.transform.GetChild(i).GetChild(0).gameObject);
+            color_arcs[i].GetComponent<UnityEngine.UI.Image>().fillAmount = ARC_SIZE;
             BUTTON_LISTS[i].Add(new Button(CONTROL_DESCS[0], CONTROL_INDEXES[0], false, false));
             BUTTON_LISTS[i].Add(new Button(CONTROL_DESCS[1], CONTROL_INDEXES[1], false, false));
         }
@@ -100,23 +100,26 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
         return IK_targets[shortestIndex].transform;
     }
 
-
     public AnimatorHandler.HandInteractionType getHandInteractionType()
     {
         return hand_interaction_type;
     }
+
     public float getHandPose()
     {
         return hand_pose;
     }
+
     public bool getRightHandFlip()
     {
         return does_right_hand_flip;
     }
+
     public Vector3 getRightHandOffset()
     {
         return right_hand_offset;
     }
+
     public float getLerpSpeed()
     {
         return lerp_speed;
@@ -134,42 +137,47 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
         to_change.GetComponent<UnityEngine.UI.Image>().color = new Color(ring_color.r, ring_color.g, ring_color.b, a);
     }
 
-    private bool checkDotWithinArc(int dot)
+    private bool checkArrowWithinArc(int arrow)
     {
-        float lower_bound = arc_rotations[dot];
-        float upper_bound = arc_rotations[dot] + (arc_sizes[dot] * 360.0f);
-        if (upper_bound > 360.0f && dot_rotations[dot] < lower_bound)
+        float lower_bound = arc_rotations[arrow];
+        float upper_bound = arc_rotations[arrow] + (ARC_SIZE * 360.0f);
+        if (upper_bound > 360.0f && arrow_rotations[arrow] < lower_bound)
         {
-            return ((dot_rotations[dot] + 360.0f) < upper_bound);
+            return ((arrow_rotations[arrow] + 360.0f) < upper_bound);
         }
-        return ((dot_rotations[dot] > lower_bound) && (dot_rotations[dot] < upper_bound));
+        return ((arrow_rotations[arrow] > lower_bound) && (arrow_rotations[arrow] < upper_bound));
     }
 
     private void displayAdjustment(int to_display)
     {
-        //adjust dot and arc
-        color_dots[to_display].transform.localRotation = Quaternion.Euler(0.0f, 0.0f, dot_rotations[to_display]);
+        //adjust arrow and arc
+        color_arrows[to_display].transform.localRotation = Quaternion.Euler(0.0f, 0.0f, arrow_rotations[to_display]);
         color_arcs[to_display].transform.localRotation = Quaternion.Euler(0.0f, 0.0f, arc_rotations[to_display]);
-        color_arcs[to_display].GetComponent<UnityEngine.UI.Image>().fillAmount = arc_sizes[to_display];
 
         //if within range, solidify arc
-        bool dot_is_within_arc = checkDotWithinArc(to_display);
-        changeRingState(color_arcs[to_display], dot_is_within_arc);
+        bool arrow_is_within_arc = checkArrowWithinArc(to_display);
+        changeRingState(color_arcs[to_display], arrow_is_within_arc);
 
         //rotate knob
-        prsa_knobs[to_display].transform.localRotation = Quaternion.Euler(-55.0f, -45.0f, 90.0f + dot_rotations[to_display]);
+        prsa_knobs[to_display].transform.localRotation = Quaternion.Euler(-55.0f, -45.0f, 90.0f + arrow_rotations[to_display]);
     }
 
     //sets the state 
     IEnumerator stateChangeHelper(bool to_change_to)
     {
         float anim_time = STATE_CHANGE_TIME;
-        float[] starting_rotations = new float[3] { dot_rotations[0], dot_rotations[1], dot_rotations[2] };
+        float[] starting_rotations = new float[3] { arrow_rotations[0], arrow_rotations[1], arrow_rotations[2] };
         float[] destination_rotations = new float[3] { 0.0f, 0.0f, 0.0f };
+
+        if (arc_timer_coroutine != null)
+        {
+            StopCoroutine(arc_timer_coroutine);
+            arc_timer_coroutine = null;
+        }
 
         for (int i = 0; i < 3; i++)
         {
-            if (dot_rotations[i] > 180.0f)
+            if (arrow_rotations[i] > 180.0f)
             {
                 destination_rotations[i] = 360.0f;
             }
@@ -183,8 +191,8 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
             {
                 //adjust slider
                 float turn_percentage = Mathf.Lerp(destination_rotations[i], starting_rotations[i], (anim_time / STATE_CHANGE_TIME));
-                dot_rotations[i] = turn_percentage;
-                prsa_knobs[i].transform.localRotation = Quaternion.Euler(-55.0f, -45.0f, 90.0f + dot_rotations[i]);
+                arrow_rotations[i] = turn_percentage;
+                prsa_knobs[i].transform.localRotation = Quaternion.Euler(-55.0f, -45.0f, 90.0f + arrow_rotations[i]);
             }
 
             yield return null;
@@ -194,7 +202,7 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
 
         for (int i = 0; i < 3; i++)
         {
-            dot_rotations[i] = 0.0f;
+            arrow_rotations[i] = 0.0f;
             displayAdjustment(i);
         }
         currently_active = to_change_to;
@@ -202,14 +210,35 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
         state_change_coroutine = null;
     }
 
-    private void handleNewStage()
+    //reduces the timing arcs and randomizes the arcs if timer hits zero
+    IEnumerator arcTimer()
     {
-        float[] new_arc_rotations = new float[3] { 0.0f, 0.0f, 0.0f };
+        float anim_time = ARC_RESET_TIME;
+        UnityEngine.UI.Image[] fill_circles = new UnityEngine.UI.Image[3];
         for (int i = 0; i < 3; i++)
         {
-            new_arc_rotations[i] = Random.Range(0.0f, 359.9f);
+            fill_circles[i] = prsa_display.transform.GetChild(i + 3).GetComponent<UnityEngine.UI.Image>();
         }
-        stageChangeRPC(stage + 1, new_arc_rotations[0], new_arc_rotations[1], new_arc_rotations[2]);
+
+        while (anim_time > 0.0f)
+        {
+            anim_time = Mathf.Max(0.0f, anim_time - Time.deltaTime);
+
+            float percent_remaining = anim_time / ARC_RESET_TIME;
+            foreach (UnityEngine.UI.Image fill_circle in fill_circles)
+            {
+                fill_circle.fillAmount = percent_remaining;
+            }
+
+            yield return null;
+        }
+
+        if (NetworkManager.Singleton.IsHost == true)
+        {
+            yield return new WaitForSeconds(0.25f);
+
+            transmitArcResetRPC(Random.Range(0.0f, 359.9f), Random.Range(0.0f, 359.9f), Random.Range(0.0f, 359.9f));
+        }
     }
 
     private void resetStateChangeCoroutine()
@@ -231,7 +260,6 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
         prsa_display.SetActive(false);
         for (int i = 0; i < 3; i++)
         {
-            prsa_color_identifiers[i].SetActive(false);
             BUTTON_LISTS[i][0].updateInteractable(false);
             BUTTON_LISTS[i][1].updateInteractable(false);
         }
@@ -246,11 +274,10 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
             return;
         }
         currently_active = true;
-        stage = -1;
 
         if (NetworkManager.Singleton.IsHost == true)
         {
-            handleNewStage();
+            transmitArcResetRPC(Random.Range(0.0f, 359.9f), Random.Range(0.0f, 359.9f), Random.Range(0.0f, 359.9f));
         }
     }
 
@@ -274,7 +301,7 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
         }
         if (knob_direction != 0)
         {
-            float rot = dot_rotations[target_index];
+            float rot = arrow_rotations[target_index];
             if (knob_direction > 0)
             {
                 rot += dt * ROTATE_SPEED;
@@ -291,35 +318,37 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
             {
                 rot += 360.0f;
             }
-            rotationChangeRPC(target_index, rot);
+            transmitRotationChangeRPC(target_index, rot);
         }
     }
 
     [Rpc(SendTo.Everyone)]
-    private void stageChangeRPC(int new_stage, float nar_a, float nar_b, float nar_c)
+    private void transmitArcResetRPC(float nar_a, float nar_b, float nar_c)
     {
-        stage = new_stage;
         arc_rotations[0] = nar_a;
         arc_rotations[1] = nar_b;
         arc_rotations[2] = nar_c;
         prsa_display.SetActive(true);
         for (int i = 0; i < 3; i++)
         {
-            arc_sizes[i] = ARC_STAGE_SIZES[new_stage];
             displayAdjustment(i);
-            prsa_color_identifiers[i].SetActive(true);
             BUTTON_LISTS[i][0].updateInteractable(true);
             BUTTON_LISTS[i][1].updateInteractable(true);
         }
+        if (arc_timer_coroutine != null)
+        {
+            StopCoroutine(arc_timer_coroutine);
+        }
+        arc_timer_coroutine = StartCoroutine(arcTimer());
     }
 
     [Rpc(SendTo.Everyone)]
-    private void rotationChangeRPC(int dot, float new_rotation)
+    private void transmitRotationChangeRPC(int arrow, float new_rotation)
     {
-        dot_rotations[dot] = new_rotation;
-        displayAdjustment(dot);
+        arrow_rotations[arrow] = new_rotation;
+        displayAdjustment(arrow);
 
-        if (checkDotWithinArc(dot) == true)
+        if (checkArrowWithinArc(arrow) == true)
         {
             power_regulator.playCorrectSound();
         }
@@ -329,7 +358,7 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
             bool stage_completed = true;
             for (int i = 0; i < 3; i++)
             {
-                if (checkDotWithinArc(i) == false)
+                if (checkArrowWithinArc(i) == false)
                 {
                     stage_completed = false;
                     break;
@@ -338,14 +367,7 @@ public class PowerRegulationModuleA : NetworkBehaviour, IControllable, IPowerReg
 
             if (stage_completed == true)
             {
-                if (stage == 2)
-                {
-                    transmitModuleCompletionRPC();
-                }
-                else
-                {
-                    handleNewStage();
-                }
+                transmitModuleCompletionRPC();
             }
         }
     }

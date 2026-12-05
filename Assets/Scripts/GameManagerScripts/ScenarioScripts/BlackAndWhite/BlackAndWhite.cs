@@ -90,18 +90,12 @@ public class BlackAndWhite : NetworkBehaviour, IScenario, IComputerRegulatorSusc
             return;
         }
 
+        //spawn collectibles
+        SpawnLocationHelper.spawnCollectibleClusters(2, new Vector2(0.0f, 4000.0f), 0.0f, 800.0f);
+
         //set token serial number and position
         token.transform.localPosition = new Vector3(Random.Range(-250.0f, 250.0f), Random.Range(-50.0f, 50.0f), Random.Range(-250.0f, 250.0f) + token.transform.localPosition.z);
         token.transform.localRotation = Quaternion.Euler(Random.Range(0.0f, 180.0f), Random.Range(0.0f, 180.0f), Random.Range(0.0f, 180.0f));
-
-        //prevent collectible items from spawning into token or barrier
-        List<OffLimitsSpawnLocation> off_limits_locations = new List<OffLimitsSpawnLocation>();
-        off_limits_locations.Add(new OffLimitsSpawnLocation(token.transform.localPosition, 200.0f)); //add token
-        for (int i = 0; i < 33; i++)
-        {
-            off_limits_locations.Add(new OffLimitsSpawnLocation(new Vector3((i * 150.0f) + -2400.0f, 0.0f, 2500.0f), 500.0f)); //add barrier point
-        }
-        List<Vector3> spawn_locations = ReferenceAssistor.Instance.scenario_manager.generateSpawnLocations(50.0f, 0, off_limits_locations);
     }
 
     public void initiateScenario()

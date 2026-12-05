@@ -4,7 +4,7 @@
     - Handles engineer heading and target heading
     - Handles hints for boundary issues
     Contributor(s): Jake Schott
-    Last Updated: 10/27/2026
+    Last Updated: 12/4/2026
 */
 
 using System.Collections;
@@ -49,7 +49,8 @@ public class ScenarioNavigation : MonoBehaviour, IPowerable
         CollectibleItem = 1,
         DoNotEnter = 2,
         Exclamation = 3,
-        Objective = 4
+        Objective = 4,
+        Valuable = 5
     }
 
     private void Start()
@@ -91,23 +92,8 @@ public class ScenarioNavigation : MonoBehaviour, IPowerable
 
             GameObject item_icon = points_of_interest.transform.GetChild(i).gameObject;
 
-            if (interest_items[i].getInterestType() != PointIconType.CollectibleItem) //not collectible item
-            {
-                item_icon.GetComponent<SpriteRenderer>().sprite = point_of_interest_sprites[(int)interest_items[i].getInterestType() + 3];
-                item_icon.transform.localScale = new Vector3(interest_items[i].getSize() * INTEREST_POINT_SIZE_CONVERSION_FACTOR, interest_items[i].getSize() * INTEREST_POINT_SIZE_CONVERSION_FACTOR, 1.0f);
-            }
-            else //collectible item
-            {
-                CollectibleItem ci = interest_items[i].GetComponent<CollectibleItem>();
-                if (ci.getItemCategory() == 0) //utility items
-                {
-                    item_icon.GetComponent<SpriteRenderer>().sprite = point_of_interest_sprites[ci.getItemIndex()];
-                }
-                else if (ci.getItemCategory() == 1) //torpedoes
-                {
-                    item_icon.GetComponent<SpriteRenderer>().sprite = point_of_interest_sprites[4];
-                }
-            }
+            item_icon.GetComponent<SpriteRenderer>().sprite = point_of_interest_sprites[(int)interest_items[i].getInterestType() + 3];
+            item_icon.transform.localScale = new Vector3(interest_items[i].getSize() * INTEREST_POINT_SIZE_CONVERSION_FACTOR, interest_items[i].getSize() * INTEREST_POINT_SIZE_CONVERSION_FACTOR, 1.0f);
 
             Color c = interest_items[i].getColor();
             c.a = 0.2f;
@@ -137,7 +123,7 @@ public class ScenarioNavigation : MonoBehaviour, IPowerable
                     {
                         if (mi.isVisible() == true)
                         {
-                            if (mi.getInterestType() != PointIconType.None)
+                            if (mi.getInterestType() != PointIconType.None && mi.getInterestType() != PointIconType.CollectibleItem)
                             {
                                 map_items.Add(mi);
                             }

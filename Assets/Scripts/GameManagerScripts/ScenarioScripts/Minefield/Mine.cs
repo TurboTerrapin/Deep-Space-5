@@ -72,17 +72,40 @@ public class Mine : NetworkBehaviour, IDamageable, ITorpedoTargetable, IPhaserTa
         }
     }
 
-    protected void LookAtShip()
+    protected GameObject GetTarget()
+    {
+        float distance_to_ship = Vector3.Distance(transform.position, target_ship.position);
+
+        float distance_to_escape_pod = float.MaxValue;
+        GameObject closest_escape_pod = ReferenceAssistor.Instance.scenario_manager.getClosestEscapePodInRange(transform.position, Minefield.DETECTION_RANGE);
+        if (closest_escape_pod != null)
+        {
+            distance_to_escape_pod = Vector3.Distance(transform.position, closest_escape_pod.transform.position);
+        }
+
+        if (distance_to_escape_pod < distance_to_ship)
+        {
+            return closest_escape_pod;
+        }
+        else if (distance_to_ship < mine_field.getMineDetectionRange())
+        {
+            return target_ship.gameObject;
+        }
+
+        return null;
+    }
+
+    protected void LookAtTarget(Transform target_to_look_at)
     {
         // Determine direction to ship
-        Vector3 target_direction = (target_ship.position - transform.position).normalized;
+        Vector3 target_direction = (target_to_look_at.position - transform.position).normalized;
 
         // Face the ship over time
         Quaternion target_rotation = Quaternion.LookRotation(target_direction);
         transform.rotation = Quaternion.Slerp(transform.rotation, target_rotation, Time.deltaTime * rotation_speed);
     }
 
-    protected void MoveTowardShip()
+    protected void MoveTowardTarget()
     {
         // Move forward based on the current rotation
         transform.position += transform.forward * move_speed * Time.deltaTime;

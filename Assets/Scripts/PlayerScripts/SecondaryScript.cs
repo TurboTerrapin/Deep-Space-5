@@ -4,7 +4,7 @@
     - Handles displaying pop-up notifications
     - Handles displaying pop-up dialogue
     Contributor(s): Jake Schott
-    Last Updated: 11/20/2026
+    Last Updated: 12/1/2026
 */
 
 using System.Collections;
@@ -34,7 +34,6 @@ public class SecondaryScript : MonoBehaviour
     private List<DialogueInfo> popup_dialogue_queue = new List<DialogueInfo>();
     private float displayed_power = 0.0f;
     private Coroutine popup_animation_coroutine = null;
-    private Coroutine dialogue_display_coroutine = null;
 
     private struct DialogueInfo
     {

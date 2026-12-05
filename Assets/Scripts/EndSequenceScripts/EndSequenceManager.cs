@@ -760,6 +760,7 @@ public class EndSequenceManager : NetworkBehaviour, IInteractable
 
         yield return StartCoroutine(warpJump());
 
+        endgame_canvas.SetActive(true);
         CanvasGroup adventures_continue_group = endgame_canvas.transform.GetChild(1).GetChild(0).GetComponent<CanvasGroup>();
         yield return StartCoroutine(fadeGroup(adventures_continue_group, 0.0f, 1.0f, 1.0f));
 
@@ -848,6 +849,7 @@ public class EndSequenceManager : NetworkBehaviour, IInteractable
         bridge.transform.localScale = Vector3.one;
         ReferenceAssistor.Instance.lights_manager.default_light_group.SetActive(true);
         hallway.SetActive(true);
+        ReferenceAssistor.Instance.stat_tracker.displayShipStatistics();
         ReferenceAssistor.Instance.player_manager.getLocalPlayer().transform.localScale = Vector3.one;
         unlockPlayerMovement();
 

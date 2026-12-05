@@ -294,6 +294,10 @@ public class TransmissionHandler : NetworkBehaviour
         {
             universal_communicator.clearMessagePreview();
         }
+        else //broadcast
+        {
+            ReferenceAssistor.Instance.stat_tracker.incrementStat("MessagesSent");
+        }
 
         if (universal_communicator.getInputMode() == true && index == 0)
         {

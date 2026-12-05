@@ -699,6 +699,7 @@ public class ProbeController : NetworkBehaviour, IControllable, IPowerable, IIKT
         //start launch
         if (index == 0)
         {
+            ReferenceAssistor.Instance.stat_tracker.incrementStat("ProbesLaunched");
             probe_function_coroutine = StartCoroutine(probeLaunchSequence());
         }
         else //start destruct

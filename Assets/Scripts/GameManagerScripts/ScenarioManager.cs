@@ -2,7 +2,7 @@
     ScenarioManager.cs
     - Handles loading and transitioning of scenarios
     Contributor(s): John Aylward, Jake Schott, Henryk Musial
-    Last Updated: 11/3/2026
+    Last Updated: 12/4/2026
 */
 
 using System.Collections;
@@ -11,29 +11,30 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-//contains info for an off-limits spawn location (ex. RLGL spectacle) at the start of a scenario
-public struct OffLimitsSpawnLocation
-{
-    public Vector3 position;
-    public float radius;
-
-    public OffLimitsSpawnLocation(Vector3 position, float radius)
-    {
-        this.position = position;
-        this.radius = radius;
-    }
-}
-
 public class ScenarioManager : NetworkBehaviour
 {
     //CLASS CONSTANTS
-    private static int[] COUNTDOWN_TIME = new int[] { 900, 720, 600, 360 }; //how long each round lasts before scenario failure based on difficulty
+    private static int[] COUNTDOWN_TIME = new int[] { 900, 720, 600, 420 }; //how long each round lasts before scenario failure based on difficulty
     private static int[][] SCENARIO_SEQUENCE = new int[][] //denotes number of scenarios and scenario tier (1-3) to reach Deep Space Five
     {
-        new int[]{ 1, 1, 2, 1, 3 }, //easy
-        new int[]{ 1, 2, 2, 3, 2, 3}, //medium
-        new int[]{ 2, 2, 1, 2, 1, 2, 3}, //hard
-        new int[]{ 2, 2, 3, 2, 2, 3, 2, 3} //expert
+        new int[]{ 1, 1, 2, 2, 3 }, //easy
+        new int[]{ 1, 2, 2, 3, 1, 3 }, //medium
+        new int[]{ 2, 2, 1, 2, 1, 2, 3 }, //hard
+        new int[]{ 2, 2, 3, 2, 2, 3, 2, 3 } //expert
+    };
+    private static int[][] UTILITY_COLLECTIBLE_RARITIES = new int[][] //corresponds to probe, escape pod, shield battery, burst container
+    {
+        new int[]{ 30, 5, 60, 10}, //easy
+        new int[]{ 30, 10, 45, 15}, //medium
+        new int[]{ 30, 15, 35, 20}, //hard
+        new int[]{ 30, 20, 20, 30} //expert
+    };
+    private static int[][] TORPEDO_COLLECTIBLE_RARITIES = new int[][] //corresponds to photon, proton, ion, quantum, antimatter, chroniton
+    {
+        new int[]{ 10, 13,  25, 20, 20, 12}, //easy
+        new int[]{ 18, 20, 18, 18, 16, 10}, //medium
+        new int[]{ 21, 17, 10, 16, 12, 8}, //hard
+        new int[]{ 45, 13, 8,  14, 8,  6} //expert
     };
     private static string[][] SCENARIO_POSSIBILITIES = new string[][]
     {
@@ -41,13 +42,12 @@ public class ScenarioManager : NetworkBehaviour
         new string[]{ "Indestructibles", "Wreckage", "IntergalacticZoo", "PurpleAlert" }, //tier 2 scenarios
         new string[]{ "Temple", "BlackHole", "InvisibleEnemy", "MiserableMeevils", "ZybokProtocol" } //tier 3 scenarios
     };
-    private static int[] OBTAINABLE_COLLECTIBLE_ITEMS = new int[] { 8, 6, 4, 2 }; //how many random collectibles spawn inside the boundary per scenario based on difficulty
     public const int BOUNDARY_SIZE = 5000; //diamater of boundary circle, referenced by PilotingSystem, NavigationMap, ProximityMap
     public const int BOUNDARY_ALTITUDE = 130; //how high/low the ship can go in either direction
     public const int START_DIST_OFFSET = 600; //how far back the ship starts in the entrance path
     public const int DIST_TO_ENDPOINT = 200; //how far into the exit path until endpoint reached
     public const float PATH_SIZE = 10.0f; //for entrance/exit paths, degrees of the boundary, does not reflect on NavigationMap so be careful!
-    private static int MAX_SPAWN_LOCATION_SEARCH_ATTEMPTS = 30;
+
 
     //different reasons for why a scenario ended
     public enum EndCondition
@@ -67,7 +67,7 @@ public class ScenarioManager : NetworkBehaviour
     private PowerControl power_control;
     private Coroutine countdown_coroutine = null;
 
-    private List<Vector3> spawn_locations = new List<Vector3>();
+    private List<GameObject> active_escape_pods = new List<GameObject>();
     private bool endpoint_reached = false;
     private bool game_over = false;
     private List<string>[] already_defeated_scenarios = new List<string>[]
@@ -133,211 +133,102 @@ public class ScenarioManager : NetworkBehaviour
         return game_over;
     }
 
-    //returns a list of coordinates of length num_points that is of at least min_distance from each other and not intersecting with off-limits locations
-    public List<Vector3> generateSpawnLocations(float min_distance, int num_points, List<OffLimitsSpawnLocation> off_limits_locations)
+    //called by CargoEject
+    public void addActiveEscapePod(GameObject active_escape_pod)
     {
-        float spawn_area_radius = BOUNDARY_SIZE * 0.45f;
-        float spawn_area_height = BOUNDARY_ALTITUDE * 2.0f;
-        Vector3 world_root_center = new Vector3(0.0f, 0.0f, ScenarioManager.BOUNDARY_SIZE * 0.5f);
-
-        //reset spawn_locations to new list that includes the number of collectible items to be spawned as well
-        num_points += OBTAINABLE_COLLECTIBLE_ITEMS[game_difficulty];
-        spawn_locations = new List<Vector3>(num_points);
-
-        float cell_size = min_distance / Mathf.Sqrt(3.0f); //grid cell size = minDistance / sqrt(3)
-
-        //any two points in adjacent cells are within minDistance
-        int grid_width = Mathf.CeilToInt((2.0f * spawn_area_radius) / cell_size);
-        int grid_height = Mathf.CeilToInt(spawn_area_height / cell_size);
-
-        //initialize 3D grid array to store indices of points and populate (-1 for empty cell)
-        int[,,] grid = new int[grid_width, grid_height, grid_width];
-        for (int i = 0; i < grid_width; i++)
+        if (active_escape_pods.Contains(active_escape_pod) == false)
         {
-            for (int j = 0; j < grid_height; j++)
-            {
-                for (int k = 0; k < grid_width; k++)
-                {
-                    grid[i, j, k] = -1;
-                }
-            }
+            active_escape_pods.Add(active_escape_pod);
         }
-
-        //helper to get grid cell coordinates for a point
-        Vector3Int getGridCoordinate(Vector3 point) 
-        {
-            //convert from world coordinates (centered at 0) to grid indices
-            float x = point.x + spawn_area_radius; //shift so min is 0
-            float y = point.y + spawn_area_height / 2.0f;
-            float z = point.z + spawn_area_radius;
-
-            int xi = Mathf.FloorToInt(x / cell_size);
-            int yi = Mathf.FloorToInt(y / cell_size);
-            int zi = Mathf.FloorToInt(z / cell_size);
-            return new Vector3Int(Mathf.Clamp(xi, 0, grid_width - 1), Mathf.Clamp(yi, 0, grid_height - 1), Mathf.Clamp(zi, 0, grid_width - 1));
-        }
-
-        //helper to test if point is too close to any existing point
-        bool isValid(Vector3 point) 
-        {
-            Vector3Int coordinate = getGridCoordinate(point);
-
-            //check cells in a 3 x 3 x 3 neighborhood
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                for (int dy = -1; dy <= 1; dy++)
-                {
-                    for (int dz = -1; dz <= 1; dz++)
-                    {
-                        int nx = coordinate.x + dx;
-                        int ny = coordinate.y + dy;
-                        int nz = coordinate.z + dz;
-
-                        if (nx < 0 || nx >= grid_width || ny < 0 || ny >= grid_height || nz < 0 || nz >= grid_width) //neighbor index is outside of grid bounds
-                        {
-                            continue; //skip
-                        }
-
-                        int idx = grid[nx, ny, nz];
-
-                        if (idx != -1 && Vector3.Distance(point, spawn_locations[idx]) < min_distance) //cell is occupied and fails euclidean distance check
-                        {
-                            return false; //point is invalid
-                        }
-                    }
-                }
-            }
-
-            if (off_limits_locations != null)
-            {
-                for (int i = 0; i < off_limits_locations.Count; i++)
-                {
-                    float required_distance = off_limits_locations[i].radius + min_distance;
-                    if (Vector3.Distance(point, off_limits_locations[i].position) < required_distance)
-                    {
-                        return false; //point is invalid
-                    }
-                }
-            }
-
-            return true; //valid point
-        }
-
-        //generate spawn points
-        for (int i = 0; i < num_points; i++)
-        {
-            bool found = false;
-
-            for (int attempt = 0; attempt < MAX_SPAWN_LOCATION_SEARCH_ATTEMPTS; attempt++)
-            {
-                //calculate a random point within the volume of a cylinder 
-                float angle = Random.Range(0f, 2.0f * Mathf.PI); //random angle between 0 & 360 deg
-                float r = spawn_area_radius * Mathf.Sqrt(Random.Range(0f, 1.0f)); //random radius sqrt for uniform distribution on circle 
-
-                //convert polar xz coords to cartesian
-                float x = r * Mathf.Cos(angle);
-                float z = r * Mathf.Sin(angle);
-
-                float y = Random.Range(-spawn_area_height / 2.0f, spawn_area_height / 2.0f); //random height 
-
-                Vector3 candidate_point = new Vector3(x, y, z);
-
-                if (isValid(candidate_point))
-                {
-                    spawn_locations.Add(candidate_point);
-                    Vector3Int coord = getGridCoordinate(candidate_point);
-                    grid[coord.x, coord.y, coord.z] = spawn_locations.Count - 1; //store point index
-                    found = true;
-                    break;
-                }
-            }
-
-            //fallback just in case
-            if (!found)
-            {
-                //generate a point without a min distance check
-                float angle = Random.Range(0f, 2.0f * Mathf.PI);
-                float r = spawn_area_radius * Mathf.Sqrt(Random.Range(0f, 1.0f));
-                float x = r * Mathf.Cos(angle);
-                float z = r * Mathf.Sin(angle);
-                float y = Random.Range(-spawn_area_height / 2.0f, spawn_area_height / 2.0f);
-                spawn_locations.Add(new Vector3(x, y, z));
-            }
-        }
-
-        //add world_root_center
-        for (int i = 0; i < spawn_locations.Count; i++)
-        {
-            spawn_locations[i] += world_root_center;
-        }
-
-        //return the locations that are not occupied by the collectibles (0-OBTAINBLE_COLLECTIBLE_ITEMS[game_difficulty]) to be spawned
-        List<Vector3> free_locations = new List<Vector3>(num_points);
-        for (int i = OBTAINABLE_COLLECTIBLE_ITEMS[game_difficulty]; i < num_points; i++)
-        {
-            free_locations.Add(spawn_locations[i]);
-        }
-        return free_locations;
     }
 
-    //called by generatePathLocation() and PilotingSystem.CalculatePoint()
-    public static Vector2 getBoundaryPointFromAngle(float ang)
+    //called by CollectibleItem
+    public void removeInactiveEscapePod(GameObject inactive_escape_pod)
     {
-        Vector2 return_point = Vector2.zero;
-        float path_slope = Mathf.Tan(Mathf.Deg2Rad * ang);
-        return_point.x = ((BOUNDARY_SIZE * 0.5f) * (BOUNDARY_SIZE * 0.5f)) / (1.0f + (path_slope * path_slope));
-        return_point.x = Mathf.Sqrt(return_point.x);
-        return_point.y = return_point.x * path_slope;
-        return return_point;
+        active_escape_pods.Remove(inactive_escape_pod);
     }
 
-    //called by generatePaths() to generate the points for the entrance/exit channels
-    private Vector2 generatePathLocation()
-    {
-        float path_angle = Random.Range(0.0f, 15.0f);
-        Vector2 path_point = getBoundaryPointFromAngle(path_angle);
-        //determine if the path point will be above or below the midline of the circle/boundary
-        if (Random.Range(0,2) == 0)
+    public GameObject getClosestEscapePodInRange(Vector3 pos_to_check, float range)
+    {;
+        if (active_escape_pods.Count == 0)
         {
-            path_point.y *= -1;
+            return null;
         }
-        return path_point;
+
+        GameObject closest_escape_pod = null;
+        float closest_dist = range;
+        foreach (GameObject escape_pod in active_escape_pods)
+        {
+            float distance = Vector3.Distance(escape_pod.transform.position, pos_to_check);
+            if (distance < closest_dist)
+            {
+                closest_dist = distance;
+                closest_escape_pod = escape_pod;
+            }
+        }
+        return closest_escape_pod;
+    }
+
+    public void spawnCollectibleItem(Vector3 local_spawn_point, int item_index)
+    {
+        spawnCollectibleItem(local_spawn_point, item_index, null);
     }
 
     //called by prepScenario()
-    private void spawnCollectibleItem(int location_index, bool utility)
+    public void spawnCollectibleItem(Vector3 local_spawn_point, int item_index, ValuablePointMapMarker valuable_point_map_marker)
     {
         Transform world_root = ReferenceAssistor.Instance.world_root.transform;
 
-        int item_index = 0;
-        if (utility == true)
-        {
-            item_index = Random.Range(0, 4);
-        }
-        else
-        {
-            item_index = Random.Range(4, 10);
-        }
-
         GameObject collectible_item = GameObject.Instantiate(ReferenceAssistor.Instance.collectible_items[item_index], world_root);
         collectible_item.transform.localRotation = Random.rotation;
-        Vector3 spawn_location = spawn_locations[location_index];
-        collectible_item.transform.localPosition = spawn_location;
+        collectible_item.transform.localPosition = local_spawn_point;
         collectible_item.GetComponent<CollectibleItem>().setSerialNumber(ship_inventory.generateSerialNumber());
         collectible_item.GetComponent<Collider>().excludeLayers = LayerMask.GetMask("None");
+
+        if (valuable_point_map_marker != null)
+        {
+            collectible_item.GetComponent<CollectibleItem>().setValuablePointMapMarker(valuable_point_map_marker);
+        }
 
         collectible_item.GetComponent<NetworkObject>().SynchronizeTransform = true;
         collectible_item.GetComponent<NetworkObject>().SpawnWithOwnership(0, true);
         collectible_item.GetComponent<NetworkObject>().TrySetParent(world_root);
     }
 
+    private int randomItemSelectorHelper(int[][] rarities)
+    {
+        int random_number = Random.Range(1, 101);
+        int current_marker = 0;
+        for (int i = 0; i < rarities[game_difficulty].Length; i++)
+        {
+            current_marker += rarities[game_difficulty][i];
+            if (current_marker >= random_number)
+            {
+                return i;
+            }
+        }
+        return rarities[0].Length - 1;
+    }
+
+    //returns 0-3 index of probe, escape pod, shield battery, or burst container based on game difficulty
+    public int getRandomUtilityItemIndex()
+    {
+        return randomItemSelectorHelper(UTILITY_COLLECTIBLE_RARITIES);
+    }
+
+    //returns 0-5 index of photon, proton, ion, quantum, antimatter, or chroniton torpedo based on game difficulty
+    public int getRandomTorpedoItemIndex()
+    {
+        return randomItemSelectorHelper(TORPEDO_COLLECTIBLE_RARITIES);
+    }
+
     //sets entrance/exit channel points and rotations
     public void generatePaths()
     {
-        entrance_position = generatePathLocation();
+        entrance_position = SpawnLocationHelper.generatePathLocation();
         entrance_position.x *= -1.0f;
         entrance_rotation = Random.Range(-10.0f, 10.0f);
-        exit_position = generatePathLocation();
+        exit_position = SpawnLocationHelper.generatePathLocation();
         exit_rotation = Random.Range(-10.0f, 10.0f);
         setNewPathsRPC(entrance_position, entrance_rotation, exit_position, exit_rotation);
     }
@@ -442,8 +333,8 @@ public class ScenarioManager : NetworkBehaviour
         //reset transmission frequencies
         ReferenceAssistor.Instance.module_handlers[1].GetComponent<FrequencyAdjuster>().resetFrequencies();
 
-        //clear spawn locations
-        spawn_locations.Clear();
+        //clear active escape pods
+        active_escape_pods.Clear();
 
         //generate new entrance/exit path locations and angles
         generatePaths();
@@ -454,18 +345,6 @@ public class ScenarioManager : NetworkBehaviour
         {
             scenario_script.prepScenario();
         }
-
-        //ensure spawn locations created for obtainable collectibles
-        if (spawn_locations.Count == 0)
-        {
-            generateSpawnLocations(25.0f, 0, null);
-        }
-
-        //spawn collectibles
-        for (int i = 0; i < OBTAINABLE_COLLECTIBLE_ITEMS[game_difficulty]; i++) 
-        {
-            spawnCollectibleItem(i, i >= OBTAINABLE_COLLECTIBLE_ITEMS[game_difficulty] / 2);
-        }
     }
 
     //called by PlayerManager.endTransitionRPC()
@@ -475,6 +354,7 @@ public class ScenarioManager : NetworkBehaviour
         if (NetworkManager.Singleton.IsHost == true)
         {
             enableScenarioTimer();
+            ReferenceAssistor.Instance.stat_tracker.incrementStat("AnomaliesFaced");
             ReferenceAssistor.Instance.spaceship.GetComponent<ShipMovement>().UnlockMovement();
             ReferenceAssistor.Instance.power_manager.GetComponent<PowerRegulator>().initializePowerRegulator();
             ReferenceAssistor.Instance.module_handlers[1].GetComponent<EncryptionKeys>().initializeEncryptionKeys();
@@ -514,7 +394,7 @@ public class ScenarioManager : NetworkBehaviour
         yield return new WaitForSeconds(2.0f); //2-second courtesy
 
         countdown_coroutine = null;
-        endScenario(EndCondition.TimeRanOut);
+        endScenario(EndCondition.ReachedEndpoint);
     }
 
     private void enableScenarioTimer()

@@ -144,7 +144,8 @@ public class TorpedoTrigger : NetworkBehaviour, IControllable, IPowerable, IIKTa
 
     IEnumerator pushRedButton()
     {
-        for (int i = 0; i <= 1; i++)
+        ReferenceAssistor.Instance.stat_tracker.incrementStat("TorpedoesFired");
+        for (int i = 0; i < 2; i++)
         {
             float half_time = RED_BUTTON_PUSH_TIME * 0.5f;
             float push_time = half_time;

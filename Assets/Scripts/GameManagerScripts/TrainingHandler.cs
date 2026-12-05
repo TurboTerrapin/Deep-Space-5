@@ -83,7 +83,7 @@ public class TrainingHandler : MonoBehaviour
         PrimaryScript.Instance.unlockPlayer(player);
         ReferenceAssistor.Instance.audio_manager.InitializeAudio();
         ReferenceAssistor.Instance.audio_manager.ActivateComputerVoice();
-        ReferenceAssistor.Instance.spaceship.GetComponent<ShipMovement>().SetPaths(-1.0f * ScenarioManager.getBoundaryPointFromAngle(0.0f), 0.0f, ScenarioManager.getBoundaryPointFromAngle(0.0f), 0.0f);
+        ReferenceAssistor.Instance.spaceship.GetComponent<ShipMovement>().SetPaths(-1.0f * SpawnLocationHelper.getBoundaryPointFromAngle(0.0f), 0.0f, SpawnLocationHelper.getBoundaryPointFromAngle(0.0f), 0.0f);
         ReferenceAssistor.Instance.spaceship.GetComponent<ShipMovement>().UnlockMovement();
         ReferenceAssistor.Instance.power_manager.GetComponent<PowerRegulator>().initializePowerRegulator();
         ReferenceAssistor.Instance.spaceship.GetComponent<ShipInventory>().initializeInventory();

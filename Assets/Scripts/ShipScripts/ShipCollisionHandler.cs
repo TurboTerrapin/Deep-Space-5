@@ -3,7 +3,7 @@
     - Deals with collision impacts
     - Communicates to ShipHealth 
     Contributor(s): Henryk Musial
-    Last Updated: 6/26/2026
+    Last Updated: 12/1/2026
 */
 
 using System.Collections.Generic;
@@ -20,12 +20,14 @@ public class ShipCollisionHandler : MonoBehaviour
 
     private ShipHealth shipHealth;
     private ImpulseThrottle impulseThrottle;
+    private SublightBurst sublightBurst;
     private EngineCoolantSupply engineCoolantSupply;
 
     private void Start()
     {
         shipHealth = GetComponent<ShipHealth>();
         impulseThrottle = ReferenceAssistor.Instance.module_handlers[0].GetComponent<ImpulseThrottle>();
+        sublightBurst = ReferenceAssistor.Instance.module_handlers[0].GetComponent<SublightBurst>();
         engineCoolantSupply = ReferenceAssistor.Instance.module_handlers[2].GetComponent<EngineCoolantSupply>();
 
         //if not host, destroy this and colliders
@@ -42,7 +44,7 @@ public class ShipCollisionHandler : MonoBehaviour
     public void HandleCollision(Collider shipSectionCollider, Collider impactObjectCollider)
     {
         int sectionIndex = shipColliders.IndexOf(shipSectionCollider);
-        float damage_to_deal = impulseThrottle.getCurrentImpulse() * engineCoolantSupply.getMaxImpulseSpeedBasedOnEngineTemperature() * COLLISION_DAMAGE_INFLICTION;
+        float damage_to_deal = (Mathf.Max((impulseThrottle.getCurrentImpulse() * engineCoolantSupply.getMaxImpulseSpeedBasedOnEngineTemperature()), Mathf.Ceil(sublightBurst.getSublightBurstFactor())) * COLLISION_DAMAGE_INFLICTION);
 
         if (damage_to_deal <= 0.0f)
         {

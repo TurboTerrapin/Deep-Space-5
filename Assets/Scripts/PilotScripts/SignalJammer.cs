@@ -175,7 +175,7 @@ public class SignalJammer : NetworkBehaviour, IControllable, IPowerable, IIKTarg
     IEnumerator signalJam()
     {
         //button push
-        for (int i = 0; i <= 1; i++)
+        for (int i = 0; i < 2; i++)
         {
             float half_time = BUTTON_PUSH_TIME * 0.5f;
             float push_time = half_time;
@@ -334,6 +334,7 @@ public class SignalJammer : NetworkBehaviour, IControllable, IPowerable, IIKTarg
             ReferenceAssistor.Instance.scenario_manager.addCountdownTime(COUNTDOWN_ADJUSTMENT_TIME);
         }
 
+        ReferenceAssistor.Instance.stat_tracker.incrementStat("SignalJams");
         if (signal_jam_coroutine != null)
         {
             StopCoroutine(signal_jam_coroutine);

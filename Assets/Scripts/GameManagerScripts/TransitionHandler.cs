@@ -109,10 +109,10 @@ public class TransitionHandler : MonoBehaviour
 
         yield return new WaitForSeconds(6f);
 
-        StartCoroutine(FadeText(TransitionText.GetChild(TRANSITION_OPTIONS[transitionOption]).GetChild(0).GetComponent<TMP_Text>(), 0f, 1f));
-        StartCoroutine(FadeText(TransitionText.GetChild(TRANSITION_OPTIONS[transitionOption]).GetChild(1).GetComponent<TMP_Text>(), 0f, 1f));
-        StartCoroutine(FadeText(TransitionText.GetChild(TRANSITION_OPTIONS[transitionOption]).GetChild(2).GetComponent<TMP_Text>(), 0f, 1f));
-        StartCoroutine(FadeText(TransitionText.GetChild(TRANSITION_OPTIONS[transitionOption]).GetChild(3).GetComponent<TMP_Text>(), 0f, 1f));
+        StartCoroutine(FadeText(TransitionText.GetChild(TRANSITION_OPTIONS[transitionOption]).GetChild(0).GetComponent<TMP_Text>(), 0f, 1.5f));
+        StartCoroutine(FadeText(TransitionText.GetChild(TRANSITION_OPTIONS[transitionOption]).GetChild(1).GetComponent<TMP_Text>(), 0f, 1.5f));
+        StartCoroutine(FadeText(TransitionText.GetChild(TRANSITION_OPTIONS[transitionOption]).GetChild(2).GetComponent<TMP_Text>(), 0f, 1.5f));
+        StartCoroutine(FadeText(TransitionText.GetChild(TRANSITION_OPTIONS[transitionOption]).GetChild(3).GetComponent<TMP_Text>(), 0f, 1.5f));
     }
 
     IEnumerator FadeText(TMP_Text text, float targetAlpha, float duration)

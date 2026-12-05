@@ -6,7 +6,7 @@
     - Handles getting "stunned" when running into immovable objects
     - Tells ScenarioManager when ship reaches endpoint or leaves boundary for too long
     Contributor(s): Henryk Musial
-    Last Updated: 10/27/2026
+    Last Updated: 11/30/2026
 */
 
 using System.Collections;
@@ -19,6 +19,7 @@ public class ShipMovement : NetworkBehaviour
     private float maxThrusterSpeed = 15f;
     private float maxImpulseForwardSpeed = 50f;
     private float maxImpulseReverseSpeed = 20f;
+    private float maxSublightBurstSpeed = 150f;
 
     [Header("Rotation Settings")]
     private float rotationPower = 15.0f;
@@ -26,10 +27,11 @@ public class ShipMovement : NetworkBehaviour
     private float maxRotationSpeed = 25.0f;
 
     [Header("Miscellaneous Settings")]
-    private int outOfBoundsCountdown = 1;
+    private int outOfBoundsCountdown = 15;
 
     // Component references
     private ImpulseThrottle impulseThrottle;
+    private SublightBurst sublightBurst;
     private ShipSteering shipSteering;
     private HorizontalThrusters horizontalThrusters;
     private VerticalThrusters verticalThrusters;
@@ -76,6 +78,7 @@ public class ShipMovement : NetworkBehaviour
     private void AssignControlReferences()
     {
         impulseThrottle = ReferenceAssistor.Instance.module_handlers[0].GetComponent<ImpulseThrottle>();
+        sublightBurst = ReferenceAssistor.Instance.module_handlers[0].GetComponent<SublightBurst>();
         shipSteering = ReferenceAssistor.Instance.module_handlers[0].GetComponent<ShipSteering>();
         horizontalThrusters = ReferenceAssistor.Instance.module_handlers[0].GetComponent<HorizontalThrusters>();
         verticalThrusters = ReferenceAssistor.Instance.module_handlers[0].GetComponent<VerticalThrusters>();
@@ -236,7 +239,7 @@ public class ShipMovement : NetworkBehaviour
     private Vector2 CalculatePoint(Vector2 pathPoint, float angleDifference)
     {
         float pathPointAngle = (Mathf.Rad2Deg * Mathf.Atan(pathPoint.y / pathPoint.x));
-        Vector2 returnPoint = ScenarioManager.getBoundaryPointFromAngle(pathPointAngle + angleDifference);
+        Vector2 returnPoint = SpawnLocationHelper.getBoundaryPointFromAngle(pathPointAngle + angleDifference);
         return returnPoint;
     }
 
@@ -284,8 +287,10 @@ public class ShipMovement : NetworkBehaviour
 
         currentImpulseSpeed = Mathf.MoveTowards(currentImpulseSpeed, newImpulseSpeed, 50.0f * dt);
 
+        float sublightBurstFactor = sublightBurst.getSublightBurstFactor();
         if (stunPushbackCoroutine != null)
         {
+            sublightBurstFactor = 0.0f;
             currentImpulseSpeed = stunFactor * (-maxImpulseForwardSpeed * 2.0f);
         }
 
@@ -299,6 +304,8 @@ public class ShipMovement : NetworkBehaviour
         {
             currentVelocity = currentVelocity.normalized * maxImpulseForwardSpeed;
         }
+
+        currentVelocity += (forward * (sublightBurstFactor * maxSublightBurstSpeed));
 
         if (worldRoot != null)
         {

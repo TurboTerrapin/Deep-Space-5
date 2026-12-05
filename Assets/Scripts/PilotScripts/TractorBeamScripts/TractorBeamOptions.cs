@@ -387,6 +387,7 @@ public class TractorBeamOptions : NetworkBehaviour, IControllable, IPowerable, I
             {
                 if (index == 1) //collect
                 {
+                    ReferenceAssistor.Instance.stat_tracker.incrementStat("ItemsCollected");
                     CollectibleItem ci = item.GetComponent<CollectibleItem>();
                     ship_inventory.addItem(ci.getItemCategory(), ci.getItemIndex(), ci.getSerialNumber());
                 }

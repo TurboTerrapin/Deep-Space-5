@@ -4,7 +4,7 @@
     - Records changes in power consumption (as called by the individual controls)
     - Handles overconsumption and complete shutdown
     Contributor(s): Jake Schott
-    Last Updated: 10/27/2026
+    Last Updated: 11/30/2026
 */
 
 using System.Collections;
@@ -628,6 +628,7 @@ public class PowerManager : NetworkBehaviour, IPowerable
     [Rpc(SendTo.Everyone)]
     private void powerRestartRPC()
     {
+        ReferenceAssistor.Instance.stat_tracker.incrementStat("PowerRestarts");
         if (power_restart_coroutine == null)
         {
             power_restart_coroutine = StartCoroutine(restartPower());
@@ -693,7 +694,7 @@ public class PowerManager : NetworkBehaviour, IPowerable
         pilot_modules.Add(ReferenceAssistor.Instance.module_handlers[4].GetComponent("StatusIndicators")); //10
         pilot_modules.Add(ReferenceAssistor.Instance.module_handlers[0].GetComponent("TractorBeamPower")); //11
         pilot_modules.Add(ReferenceAssistor.Instance.module_handlers[0].GetComponent("InertialDampener")); //12
-        pilot_modules.Add(ReferenceAssistor.Instance.module_handlers[0].GetComponent("Headlights")); //13
+        pilot_modules.Add(ReferenceAssistor.Instance.module_handlers[0].GetComponent("SublightBurst")); //13
         pilot_modules.Add(ReferenceAssistor.Instance.module_handlers[0].GetComponent("Warp")); //14
         pilot_modules.Add(ReferenceAssistor.Instance.module_handlers[0].GetComponent("VerticalThrusters")); //15
         pilot_modules.Add(ReferenceAssistor.Instance.module_handlers[0].GetComponent("FlyingInstruments")); //16

@@ -37,11 +37,27 @@ public class SeekerMine : Mine, IDamageable, ITorpedoTargetable
     {
         while (target_ship != null)
         {
-            float distance_to_ship = Vector3.Distance(transform.position, target_ship.position);
-            if (currently_disabled == false && currently_resetting == false && distance_to_ship <= mine_field.getMineDetectionRange() && ReferenceAssistor.Instance.scenario_manager.getGameOver() == false)
+            if (currently_disabled == false && currently_resetting == false && ReferenceAssistor.Instance.scenario_manager.getGameOver() == false)
             {
-                LookAtShip();
-                MoveTowardShip();
+                float distance_to_ship = Vector3.Distance(transform.position, target_ship.position);
+
+                float distance_to_escape_pod = float.MaxValue;
+                GameObject closest_escape_pod = ReferenceAssistor.Instance.scenario_manager.getClosestEscapePodInRange(transform.position, Minefield.DETECTION_RANGE);
+                if (closest_escape_pod != null)
+                {
+                    distance_to_escape_pod = Vector3.Distance(transform.position, closest_escape_pod.transform.position);
+                }
+
+                if ((distance_to_escape_pod < distance_to_ship) && (distance_to_escape_pod < Minefield.DETECTION_RANGE))
+                {
+                    LookAtTarget(closest_escape_pod.transform); //target escape pod
+                    MoveTowardTarget();
+                }
+                else if (distance_to_ship < mine_field.getMineDetectionRange())
+                {
+                    LookAtTarget(target_ship.transform); //target ship
+                    MoveTowardTarget();
+                }
             }
 
             yield return null;
@@ -50,8 +66,8 @@ public class SeekerMine : Mine, IDamageable, ITorpedoTargetable
 
     private void OnCollisionEnter(Collision collision)
     {
-        // If touching the ship and not permanently disabled, detonate
-        if (permanently_disabled == false && health > 0.0f && collision.gameObject.transform.parent.name.CompareTo("ShipColliders") == 0 && ReferenceAssistor.Instance.scenario_manager.getGameOver() == false)
+        // If touching the ship or escape pod and not permanently disabled, detonate
+        if (permanently_disabled == false && health > 0.0f && (collision.gameObject.transform.parent.name.CompareTo("ShipColliders") == 0 || collision.transform.name.Contains("EscapePodActual") == true) && ReferenceAssistor.Instance.scenario_manager.getGameOver() == false)
         {
             Explode();
         }

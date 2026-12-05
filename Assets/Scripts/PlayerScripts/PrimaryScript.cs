@@ -19,7 +19,7 @@ using UnityEngine.SceneManagement;
 public abstract class PrimaryScript : MonoBehaviour
 {
     //CLASS CONSTANTS
-    protected static float RAYCAST_RANGE = 0.85f;
+    protected static float RAYCAST_RANGE = 0.7f;
 
     //GAME OBJECTS
     public Sprite button_rounded_edge;
@@ -256,6 +256,13 @@ public abstract class PrimaryScript : MonoBehaviour
         return (Vector3.SignedAngle(player_prefab.transform.forward, plr_camera.transform.forward, player_prefab.transform.up) < 0.0f);
     }
 
+    //returns true if object is to the left of the player
+    public bool objectIsLeftOfPlayer(GameObject look_object)
+    {
+        Vector3 to_target = (look_object.transform.position - player_prefab.transform.position).normalized;
+        return (Vector3.Cross(player_prefab.transform.forward, to_target).y < 0);
+    }
+
     public int currentSeat()
     {
         return curr_seat;
@@ -349,7 +356,7 @@ public abstract class PrimaryScript : MonoBehaviour
         pause_confirm_quit_menu.SetActive(false);
         GetComponent<SecondaryScript>().setSecondaryInfoVisibility(is_active && HUD_setting < 2);
         GetComponent<SecondaryScript>().setPermanentOverlayVisibility(is_active && HUD_setting == 0);
-        GetComponent<SecondaryScript>().setSittingOverlayVisibility(is_active && is_sitting && HUD_setting == 0);
+        GetComponent<SecondaryScript>().setSittingOverlayVisibility(is_active && is_sitting && control_check_coroutine != null && HUD_setting == 0);
         paused = false;
         cursor.SetActive(is_active && plr_camera != null && plr_camera.gameObject.activeInHierarchy && HUD_setting != 4 && !GetComponent<SecondaryScript>().isDisplayingPopupNotification());
     }
@@ -434,6 +441,17 @@ public abstract class PrimaryScript : MonoBehaviour
         interactables_check_coroutine = null;
     }
 
+    //runs on Update() time
+    protected IEnumerator pauseCheck()
+    {
+        do
+        {
+            yield return null;
+            checkForPause();
+        }
+        while (control_check_coroutine == null && interactables_check_coroutine == null);
+    }
+
     //updates the interactable UI element
     protected void updateInteractableIndicator(Color c, string interaction_name, string button_option)
     {
@@ -469,6 +487,7 @@ public abstract class PrimaryScript : MonoBehaviour
                         player_prefab.GetComponent<CameraMove>().LockCamera();
                         player_prefab.GetComponent<CameraMove>().cameraHolder.parent = player_prefab.GetComponent<CameraMove>().headTransform;
                         startSitDownAnimation();
+                        StartCoroutine(pauseCheck());
                     }
                 }
             }
@@ -547,6 +566,7 @@ public abstract class PrimaryScript : MonoBehaviour
         onSittingChange();
 
         startGetUpAnimation();
+        StartCoroutine(pauseCheck());
     }
 
     protected void updateIK()
@@ -557,7 +577,7 @@ public abstract class PrimaryScript : MonoBehaviour
 
         if (current_controllable != null) //IControllable, move hand
         {
-            bool looking_left = isLookingLeft();
+            bool looking_left = objectIsLeftOfPlayer(current_ray_target);
             my_animation_controller.setIKRightArm(!looking_left);
             my_animation_controller.setIKLeftArm(looking_left);
 

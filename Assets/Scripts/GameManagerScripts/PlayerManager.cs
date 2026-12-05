@@ -313,6 +313,19 @@ public class PlayerManager : NetworkBehaviour
         return null;
     }
 
+    //returns the steam ID for the corresponding player
+    public ulong getSteamID(GameObject player)
+    {
+        foreach (KeyValuePair<ulong, GameObject> kvp in player_prefabs)
+        {
+            if (kvp.Value == player)
+            {
+                return kvp.Key;
+            }
+        }
+        return 0;
+    }
+
     //---------------------------------------------------------------------------------------//
     //------------------------------------SCENARIO LOADING-----------------------------------//
     //---------------------------------------------------------------------------------------//
@@ -346,15 +359,15 @@ public class PlayerManager : NetworkBehaviour
             return;
         }
 
+        //reactivate camera
+        local_player.GetComponent<CameraMove>().ReactivateCamera();
+        local_player.GetComponent<CameraMove>().FaceWindow();
+
         //reactivate control checking
         PrimaryScript.Instance.activate();
 
         //update logs
         LogMenuController.OnScenarioEncountered(current_scenario_index);
-
-        //reactivate camera
-        local_player.GetComponent<CameraMove>().ReactivateCamera();
-        local_player.GetComponent<CameraMove>().FaceWindow();
 
         //unmute audio and activate computer voice that was muted/deactivated during scenario transition
         ReferenceAssistor.Instance.audio_manager.ActivateComputerVoice();
