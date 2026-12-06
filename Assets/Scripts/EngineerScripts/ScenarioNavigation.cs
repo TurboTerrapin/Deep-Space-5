@@ -192,7 +192,7 @@ public class ScenarioNavigation : MonoBehaviour, IPowerable
                 hint = ALTITUDE_HINT_OPTIONS[1];
             }
             ReferenceAssistor.Instance.hints_manager.addHint(hint, 0);
-            navigation_map_display.transform.GetChild(1).GetChild(0).GetComponent<TMP_Text>().SetText("! " + msg + " ALTITUDE !");
+            detection_warnings.transform.GetChild(0).GetComponent<TMP_Text>().SetText("! " + msg + " ALTITUDE !");
         }
         else
         {

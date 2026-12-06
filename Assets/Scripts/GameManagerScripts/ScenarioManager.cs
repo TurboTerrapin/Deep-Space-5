@@ -394,7 +394,7 @@ public class ScenarioManager : NetworkBehaviour
         yield return new WaitForSeconds(2.0f); //2-second courtesy
 
         countdown_coroutine = null;
-        endScenario(EndCondition.ReachedEndpoint);
+        endScenario(EndCondition.TimeRanOut);
     }
 
     private void enableScenarioTimer()
