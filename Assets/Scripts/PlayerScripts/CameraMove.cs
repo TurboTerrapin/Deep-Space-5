@@ -5,7 +5,7 @@
     - Handles camera shaking
     - Handles displaying hints if hints enabled (station functions)
     Contributor(s): John Aylward, Jake Schott
-    Last Updated: 11/25/2026
+    Last Updated: 12/6/2026
 */
 
 using System.Collections;
@@ -319,23 +319,22 @@ public class CameraMove : MonoBehaviour
 
             if (PrimaryScript.Instance.isCaptainMode())
             {
-                animatorHandler.chestlookat = 0;
+                animatorHandler.setChestLookAt(0f);
                 //animatorHandler.chestlookat = -Mathf.Abs(prevPos.x / 180) + 1;
             }
-            else if(PrimaryScript.Instance.currentSeat() == 2)
+            else if (PrimaryScript.Instance.currentSeat() == 2)
             {
-                animatorHandler.chestlookat = chestIKLookAtCurveEngineer.Evaluate(prevPos.x / 120);
+                animatorHandler.setChestLookAt(chestIKLookAtCurveEngineer.Evaluate(prevPos.x / 120));
                 //animatorHandler.chestlookat = -Mathf.Abs(prevPos.x / 180) + 1;
             }
             else
             {
                 //animatorHandler.chestlookat = Mathf.Abs(prevPos.x / 180);
-
                 //Debug.Log(prevPos.x + " and " + (prevPos.x / 120) + " and " + chestIKLookAtCurve.Evaluate(prevPos.x / 120));
-                animatorHandler.chestlookat = chestIKLookAtCurve.Evaluate(prevPos.x / 120);
+                animatorHandler.setChestLookAt(chestIKLookAtCurve.Evaluate(prevPos.x / 120));
             }
 
-            animatorHandler.chestlookat *= (prevPos.y + 10) / 100;
+            animatorHandler.multiplyChestLookAtBy((prevPos.y + 10f) / 100f);
         }
 
         cameraHolder.position = headTransform.position;

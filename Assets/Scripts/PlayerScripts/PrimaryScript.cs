@@ -7,7 +7,7 @@
     - Handles transmitting IK targets for hand movement animations
     - Handles pausing and unpausing
     Contributor(s): Jake Schott, John Aylward
-    Last Updated: 11/25/2026
+    Last Updated: 12/5/2026
 */
 
 using System.Collections;
@@ -525,6 +525,9 @@ public abstract class PrimaryScript : MonoBehaviour
 
         my_animation_controller.setIKActive(true);
         my_animation_controller.setIKHead(true);
+        my_animation_controller.setIKLeftArm(true);
+        my_animation_controller.setIKRightArm(true);
+        resetIK();
 
         GetComponent<SecondaryScript>().setSittingOverlayVisibility(HUD_setting == 0);
 
@@ -565,21 +568,16 @@ public abstract class PrimaryScript : MonoBehaviour
         resetButtons();
         onSittingChange();
 
+        resetIK();
         startGetUpAnimation();
         StartCoroutine(pauseCheck());
     }
 
     protected void updateIK()
     {
-        //off by default
-        my_animation_controller.setIKRightArm(false);
-        my_animation_controller.setIKLeftArm(false);
-
         if (current_controllable != null) //IControllable, move hand
         {
             bool looking_left = objectIsLeftOfPlayer(current_ray_target);
-            my_animation_controller.setIKRightArm(!looking_left);
-            my_animation_controller.setIKLeftArm(looking_left);
 
             IIKTargetable target_IK = current_controllable as IIKTargetable;
             if (target_IK != null)
@@ -596,8 +594,8 @@ public abstract class PrimaryScript : MonoBehaviour
                 else
                 {
                     //set to none, abort
-                    my_animation_controller.setIKRightArm(false);
-                    my_animation_controller.setIKLeftArm(false);
+                    my_animation_controller.setRightArmIKTransform(null, Vector3.zero);
+                    my_animation_controller.setLeftArmIKTransform(null);
                     return;
                 }
 
@@ -606,44 +604,50 @@ public abstract class PrimaryScript : MonoBehaviour
                     //move the left arm target
                     my_animation_controller.setLeftArmIKTransform(target_IK.getIKTarget(current_ray_target.gameObject));
                     my_animation_controller.setAnimatorLayerWeight("LeftHandLayer", 1f);
+
+                    //stop moving right arm
+                    my_animation_controller.setRightArmIKTransform(null, Vector3.zero);
                 }
                 else
                 {
                     //move the right arm target
-                    my_animation_controller.setRightArmIKTransform(target_IK.getIKTarget(current_ray_target.gameObject));
+                    my_animation_controller.setRightArmIKTransform(target_IK.getIKTarget(current_ray_target.gameObject), target_IK.getRightHandOffset());
+                    my_animation_controller.setAnimatorLayerWeight("RightHandLayer", 1f);
 
                     //flip the arm rotation if the control needs it, usually for controls like the aux power lever
                     my_animation_controller.flipRightArmIKRotation(target_IK.getRightHandFlip());
 
-                    //move the right hand to a specific spot offset from the actual target, usually when the the animation is press or pinch
-                    my_animation_controller.adjustRightArmIKPosition(target_IK.getRightHandOffset());
-                    my_animation_controller.setAnimatorLayerWeight("RightHandLayer", 1f);
+                    //stop moving left arm
+                    my_animation_controller.setLeftArmIKTransform(null);
                 }
             }
             else //otherwise fallback to normal IK mode
             {
                 if (looking_left == true)
                 {
-                    my_animation_controller.setLeftArmIKPosition(current_ray_target.transform.position);
-                    my_animation_controller.setLeftArmIKRotation(player_prefab.transform.localRotation);
+                    my_animation_controller.setLeftArmIKTransform(current_ray_target.transform);
                 }
                 else
                 {
-                    my_animation_controller.setRightArmIKPosition(current_ray_target.transform.position);
-                    my_animation_controller.setRightArmIKRotation(player_prefab.transform.localRotation);
+                    my_animation_controller.setRightArmIKTransform(current_ray_target.transform, Vector3.zero);
                 }
             }
         }
+        else
+        {
+            resetIK();
+        }
     }
 
-    //resets IK (called when not looking at a control or sensor)
+    //resets IK (called when not looking at a control)
     protected void resetIK()
     {
-        my_animation_controller.setIKRightArm(false);
-        my_animation_controller.setIKLeftArm(false);
+        my_animation_controller.setLeftArmIKTransform(null);
+        my_animation_controller.setRightArmIKTransform(null, Vector3.zero);
         my_animation_controller.resetLerpSpeed();
         my_animation_controller.setAnimatorLayerWeight("RightHandLayer", 0.0f);
         my_animation_controller.setAnimatorLayerWeight("LeftHandLayer", 0.0f);
+        my_animation_controller.setHandInteractionType(AnimatorHandler.HandInteractionType.None);
     }
 
     //runs on FixedUpdate() time (this code is meant to improve raycast consistency/avoid flickering)
@@ -839,9 +843,9 @@ public abstract class PrimaryScript : MonoBehaviour
                 }
             }
 
-            resetIK();
             GetComponent<SecondaryScript>().setSittingRightSideVisibility(false);
             primary_info.SetActive(false); //hide UI indicator if not looking at a control
+            resetIK();
             updateCursorMode(true);
             updateInfoOverlayOffset();
         }

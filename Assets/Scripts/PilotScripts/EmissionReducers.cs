@@ -2,7 +2,7 @@
     EmissionReducers.cs
     - Handles enabling/disabling of port and starboard engine emission reducers
     Contributor(s): Jake Schott
-    Last Updated: 8/25/2026
+    Last Updated: 12/5/2026
 */
 
 using System.Collections;
@@ -13,9 +13,9 @@ using UnityEngine;
 public class EmissionReducers : NetworkBehaviour, IControllable, IPowerable, IIKTargetable
 {
     //CLASS CONSTANTS
-    private static float SWITCH_TIME = 0.5f; //how long the switch takes to be turned
-    private static float CHANGE_TIME = 2.0f; //how long it takes for the emission adjustment to take place
-    private static float MAX_POWER_CONSUMPTION = 0.4f; //equates to 4 circles (2 per engine)
+    private static float SWITCH_TIME = 0.25f; //how long the switch takes to be turned
+    private static float CHANGE_TIME = 1.0f; //how long it takes for the emission adjustment to take place
+    private static float MAX_POWER_CONSUMPTION = 0.2f; //equates to 2 circles (1 per engine)
 
     private List<string> CONTROL_NAMES = new List<string>() { "PORT EMISSION REDUCER", "STARBOARD EMISSION REDUCER" };
     private static string INFO_MESSAGE = "Enables/disables emission reducers for corresponding engine. Used to conceal ship location and avoid torpedoes.";
