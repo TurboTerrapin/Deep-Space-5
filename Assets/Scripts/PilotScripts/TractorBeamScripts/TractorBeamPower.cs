@@ -3,7 +3,7 @@
     - Handles inputs for tractor beam power
     - Moves tractor beam lever accordingly
     Contributor(s): Jake Schott, Henryk Musial
-    Last Updated: 8/25/2026
+    Last Updated: 12/7/2026
 */
 
 using System.Collections;
@@ -131,7 +131,7 @@ public class TractorBeamPower : NetworkBehaviour, IControllable, IPowerable, IIK
         tractor_beam_handle.transform.localRotation = Quaternion.Euler(-150.0f + (80.0f * power), 0.0f, 0.0f);
 
         //update lit indicator
-        if (item_captured_display.activeSelf == false && power > 0.0f && tractor_beam_active_indicator.GetComponent<MeshRenderer>().material.name.Contains("Unlit Dark Blue") == true)
+        if (item_captured_display.activeSelf == false && power > 0.0f && tractor_beam_active_indicator.GetComponent<MeshRenderer>().material.name.Contains("Unlit D") == true)
         {
             tractor_beam_inactive_indicator.GetComponent<MeshRenderer>().material = ReferenceAssistor.Instance.lit_red;
         }

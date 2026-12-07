@@ -159,14 +159,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cfe1797e4482b384a96ee6081df35ff2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  pure_black: {fileID: 2100000, guid: 4fc913e7ec6af3647bde2d73f6a8cc42, type: 2}
-  lights: {fileID: 0}
   item_category: 0
   item_index: 0
-  is_illuminated: 1
-  item_health: 5
+  item_health: 2.5
   explosion_color: {r: 1, g: 0.47058824, b: 0, a: 1}
   explosion_size: 3
+  explosion_damage: 2
 --- !u!33 &4580089897756067739
 MeshFilter:
   m_ObjectHideFlags: 0

@@ -3,7 +3,7 @@
     - Handles asteroid health
     - Handles adjusting map icon size
     Contributor(s): Jake Schott
-    Last Updated: 7/6/2026
+    Last Updated: 12/6/2026
 */
 
 using Unity.Netcode;
@@ -14,6 +14,7 @@ public class Asteroid : MonoBehaviour, IDamageable, ITractorBeamable, ITorpedoTa
     //CLASS CONSTANTS
     private Color EXPLOSION_COLOR = new Color(0.4f, 0.4f, 0.3f);
     private float EXPLOSION_SIZE_FACTOR = 0.85f;
+    private float EXPLOSION_DAMAGE_FACTOR = 1.0f;
     private float ITEM_HEALTH_SIZE_FACTOR = 0.75f;
 
     public Texture tractor_beam_asteroid_texture;
@@ -45,7 +46,7 @@ public class Asteroid : MonoBehaviour, IDamageable, ITractorBeamable, ITorpedoTa
         //handle destruction
         if (item_health <= 0.0f)
         {
-            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, transform.localScale.x * EXPLOSION_SIZE_FACTOR, false, EXPLOSION_COLOR);
+            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, transform.localScale.x * EXPLOSION_SIZE_FACTOR, transform.localScale.x * EXPLOSION_DAMAGE_FACTOR, EXPLOSION_COLOR);
             GetComponent<NetworkObject>().Despawn(true);
         }
     }

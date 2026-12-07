@@ -52,7 +52,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 2163273283
+  GlobalObjectIdHash: 4099619646
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -161,9 +161,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   item_category: 0
   item_index: 3
-  item_health: 5
+  item_health: 10
   explosion_color: {r: 1, g: 0.47058824, b: 0, a: 1}
-  explosion_size: 15
+  explosion_size: 8
+  explosion_damage: 0.8
 --- !u!33 &3078026009987051739
 MeshFilter:
   m_ObjectHideFlags: 0

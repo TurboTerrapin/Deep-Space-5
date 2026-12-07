@@ -216,14 +216,14 @@ public class AnimatorHandler : NetworkBehaviour
 
     IEnumerator playerReadjustment()
     {
-        Vector3 this_pos = transform.localPosition;
+        Vector3 thisPos = transform.localPosition;
 
-        float anim_time = 0.15f;
-        while (anim_time > 0.0f)
+        float animTime = 0.15f;
+        while (animTime > 0.0f)
         {
-            anim_time = Mathf.Max(0.0f, anim_time - Time.deltaTime);
+            animTime = Mathf.Max(0.0f, animTime - Time.deltaTime);
 
-            transform.localPosition = Vector3.Lerp(Vector3.zero, this_pos, anim_time / 0.1f);
+            transform.localPosition = Vector3.Lerp(Vector3.zero, thisPos, animTime / 0.1f);
             
             yield return null;
         }

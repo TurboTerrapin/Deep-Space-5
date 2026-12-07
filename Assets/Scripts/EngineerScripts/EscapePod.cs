@@ -2,7 +2,7 @@
     EscapePod.cs
     - Acts as a decoy
     Contributor(s): Jake Schott
-    Last Updated: 12/3/2026
+    Last Updated: 12/6/2026
 */
 
 using Unity.Netcode;
@@ -11,10 +11,11 @@ using UnityEngine;
 public class EscapePod : MonoBehaviour, IDamageable
 {
     //CLASS CONSTANTS
-    private static float EXPLOSION_SIZE = 10.0f;
     private static Color EXPLOSION_COLOR = ReferenceAssistor.COLOR_OPTIONS[2];
+    private static float EXPLOSION_SIZE = 4.0f;
+    private static float EXPLOSION_DAMAGE = 0.25f;
 
-    private float escape_pod_health = 5.0f;
+    private float escape_pod_health = 7.0f;
 
     private void Start()
     {
@@ -33,7 +34,7 @@ public class EscapePod : MonoBehaviour, IDamageable
         //handle destruction
         if (escape_pod_health <= 0.0f)
         {
-            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, EXPLOSION_SIZE, false, EXPLOSION_COLOR);
+            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, EXPLOSION_SIZE, EXPLOSION_DAMAGE, EXPLOSION_COLOR);
             ReferenceAssistor.Instance.scenario_manager.removeInactiveEscapePod(gameObject);
             GetComponent<NetworkObject>().Despawn(true);
         }

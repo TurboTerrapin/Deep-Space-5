@@ -4,7 +4,7 @@
     - Used for items that can be collected once pulled in by the tractor beam
     - Handles illuminating/hiding objects (activated/deactivated by ShipBeacon in captain position)
     Contributor(s): Jake Schott
-    Last Updated: 12/1/2026
+    Last Updated: 12/6/2026
 */
 
 using System.Collections.Generic;
@@ -26,6 +26,8 @@ public class CollectibleItem : MonoBehaviour, ITractorBeamable, IDamageable
     private Color explosion_color;
     [SerializeField]
     private float explosion_size;
+    [SerializeField]
+    private float explosion_damage;
 
     private MeshRenderer collectible_mesh_renderer;
 
@@ -67,7 +69,7 @@ public class CollectibleItem : MonoBehaviour, ITractorBeamable, IDamageable
 
     public void damage(float damage, IDamageable.DamageType damage_type)
     {
-        if (NetworkManager.Singleton.IsHost == false || is_active_probe == true || item_health <= 0.0f) //probe damage handled by Probe.cs
+        if (NetworkManager.Singleton == null || NetworkManager.Singleton.IsHost == false || is_active_probe == true || item_health <= 0.0f) //probe damage handled by Probe.cs
         {
             return;
         }
@@ -78,7 +80,7 @@ public class CollectibleItem : MonoBehaviour, ITractorBeamable, IDamageable
         if (item_health <= 0.0f)
         {
             //explode and destroy
-            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, explosion_size, false, explosion_color);
+            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, explosion_size, explosion_damage, explosion_color);
             GetComponent<NetworkObject>().Despawn(true);
         }
     }
@@ -119,6 +121,7 @@ public class CollectibleItem : MonoBehaviour, ITractorBeamable, IDamageable
     public void setValuablePointMapMarker(ValuablePointMapMarker marker)
     {
         valuable_point_map_marker = marker;
+        valuable_point_map_marker.addItem(gameObject);
     }
 
     public bool getTractorBeamable()
@@ -149,6 +152,16 @@ public class CollectibleItem : MonoBehaviour, ITractorBeamable, IDamageable
     public string getSerialNumber()
     {
         return serial_number;
+    }
+
+    public float getExplosionSize()
+    {
+        return explosion_size;
+    }
+
+    public float getExplosionDamage()
+    {
+        return explosion_damage;
     }
 
     public void setItemCategory(int category)

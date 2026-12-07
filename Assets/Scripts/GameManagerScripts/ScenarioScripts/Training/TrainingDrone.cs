@@ -2,7 +2,7 @@
     TrainingDrone.cs
     - Handles the training drones in the TrainingEnvironment scene
     Contributor(s): Jake Schott
-    Last Updated: 12/4/2026
+    Last Updated: 12/6/2026
 */
 
 using Unity.Netcode;
@@ -18,6 +18,8 @@ public class TrainingDrone : NetworkBehaviour, IDamageable, IPhaserTargetable, I
     private static float ROTATION_SPEED = 0.5f;
     private static float MOVE_SPEED = 7.5f;
     private static Color EXPLOSION_COLOR = Color.red;
+    private static float EXPLOSION_SIZE = 25.0f;
+    private static float EXPLOSION_DAMAGE = 10.0f;
     private static float FIRE_TIME = 1.0f;
     private static float PHASER_DAMAGE = 5.0f; //how much damage each phaser hit does to ship
     private static float PHASER_COOLDOWN_TIME = 1.0f; //time in seconds between phaser fires
@@ -219,7 +221,7 @@ public class TrainingDrone : NetworkBehaviour, IDamageable, IPhaserTargetable, I
                 {
                     GetComponent<NetworkObject>().Despawn(true);
                 }
-                ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 25.0f, false, EXPLOSION_COLOR);
+                ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, EXPLOSION_SIZE, EXPLOSION_DAMAGE, EXPLOSION_COLOR);
                 Destroy(this);
             }
         }

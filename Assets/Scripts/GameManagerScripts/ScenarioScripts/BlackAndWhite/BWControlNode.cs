@@ -2,7 +2,7 @@
     BWControlNode.cs
     - Used to control one of the 63 control nodes
     Contributor(s): Jake Schott
-    Last Updated: 7/18/2026
+    Last Updated: 12/6/2026
 */
 
 using Unity.Netcode;
@@ -58,7 +58,7 @@ public class BWControlNode : NetworkBehaviour, IDamageable, ITorpedoTargetable, 
             {
                 GetComponent<NetworkObject>().Despawn(true);
             }
-            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 15.0f, true, Color.white);
+            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 15.0f, 0.0f, Color.white);
             Destroy(this);
         }
     }

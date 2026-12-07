@@ -2,7 +2,7 @@
     ValuablePointMapMarker.cs
     - Tracks a list of items and removes map marker once all are found
     Contributor(s): Jake Schott
-    Last Updated: 12/4/2026
+    Last Updated: 12/6/2026
 */
 
 using UnityEngine;

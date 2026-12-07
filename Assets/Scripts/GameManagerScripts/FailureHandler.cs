@@ -465,7 +465,7 @@ public class FailureHandler : NetworkBehaviour
         for (int i = 0; i < explosionsToTrigger.Count; i++)
         {
             int nextExplosion = UnityEngine.Random.Range(0, explosionsToTrigger.Count);
-            explosionsToTrigger[nextExplosion].GetComponent<Explosion>().explode(UnityEngine.Random.Range(4.0f, 8.0f), true);
+            explosionsToTrigger[nextExplosion].GetComponent<Explosion>().explode(UnityEngine.Random.Range(4.0f, 8.0f), 0.0f);
             explosionsToTrigger.RemoveAt(nextExplosion);
             yield return new WaitForSeconds(0.15f);
         }

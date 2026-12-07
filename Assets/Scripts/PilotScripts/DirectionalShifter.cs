@@ -3,7 +3,7 @@
     - Handles shifting between forward and reverse
     - Moves shift lever accordingly
     Contributor(s): Jake Schott
-    Last Updated: 8/27/2026
+    Last Updated: 12/7/2026
 */
 
 using System.Collections;
@@ -16,7 +16,7 @@ public class DirectionalShifter : NetworkBehaviour, IControllable, IPowerable, I
     //CLASS CONSTANTS
     private static float MOVE_SPEED = 1.2f;
     private static float DELAY_TIME = 1.0f;
-    private static Vector3 REVERSE_POS = new Vector3(0.2816f, -1.3416f, 19.1194f);
+    private static Vector3 REVERSE_POS = new Vector3(0.0225f, -0.0088f, -0.1064f);
 
     private string CONTROL_NAME = "DIRECTIONAL SHIFTER";
     private static string INFO_MESSAGE = "Handles the direction the ship travels at impulse speed.";
@@ -32,7 +32,6 @@ public class DirectionalShifter : NetworkBehaviour, IControllable, IPowerable, I
     private bool is_powered = false;
     private bool in_reverse = false; //true means in reverse, false means forward
     private float shift_percentage = 1.0f; //1 is forward, 0 is reverse
-    private Vector3 forward_pos;
     private List<KeyCode> keys_down = new List<KeyCode>();
     private Coroutine shift_adjuster_coroutine;
 
@@ -50,8 +49,6 @@ public class DirectionalShifter : NetworkBehaviour, IControllable, IPowerable, I
         BUTTONS.Add(new Button(CONTROL_DESCS[0], CONTROL_INDEXES[0], false, false));
         hud_info.setButtons(BUTTONS);
         hud_info.setInfo(INFO_MESSAGE);
-
-        forward_pos = lever.transform.localPosition;
     }
 
     public HUDInfo getHUDinfo(GameObject current_target)
@@ -103,9 +100,9 @@ public class DirectionalShifter : NetworkBehaviour, IControllable, IPowerable, I
         }
 
         lever.transform.localPosition =
-            new Vector3(Mathf.Lerp(REVERSE_POS.x, forward_pos.x, percent_to_top),
-                        Mathf.Lerp(REVERSE_POS.y, forward_pos.y, percent_to_top),
-                        Mathf.Lerp(REVERSE_POS.z, forward_pos.z, percent_to_center));
+            new Vector3(Mathf.Lerp(REVERSE_POS.x, 0.0f, percent_to_top),
+                        Mathf.Lerp(REVERSE_POS.y, 0.0f, percent_to_top),
+                        Mathf.Lerp(REVERSE_POS.z, 0.0f, percent_to_center));
 
         //set indicators
         forward_indicator.SetActive(!in_reverse && is_powered);

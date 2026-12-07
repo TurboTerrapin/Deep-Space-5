@@ -12,6 +12,7 @@ public class Mine : NetworkBehaviour, IDamageable, ITorpedoTargetable, IPhaserTa
     protected static float DISABLED_BLINK_INTERVAL = 0.2f;
     protected static float BLINK_INTERVAL = 0.05f;
     protected static float DEFAULT_SHIELD_FLASH_TIME = 1.0f;
+    protected static float EXPLOSION_DAMAGE = 8.0f;
 
     public AudioSource shield_sound;
     public GameObject mine_shield;
@@ -258,7 +259,7 @@ public class Mine : NetworkBehaviour, IDamageable, ITorpedoTargetable, IPhaserTa
         {
             GetComponent<NetworkObject>().Despawn(true);
         }
-        ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 75.0f, false, explosion_color);
+        ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 75.0f, EXPLOSION_DAMAGE, explosion_color);
         Destroy(this);
     }
 

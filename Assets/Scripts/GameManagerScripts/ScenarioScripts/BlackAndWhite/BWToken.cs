@@ -2,7 +2,7 @@
     BWShieldGenerator.cs
     - Used to control one of the four shield generators
     Contributor(s): Jake Schott
-    Last Updated: 8/23/2026
+    Last Updated: 12/6/2026
 */
 
 using Unity.Netcode;
@@ -67,7 +67,7 @@ public class BWToken : NetworkBehaviour, IDamageable, ITractorBeamable
             {
                 GetComponent<NetworkObject>().Despawn(true);
             }
-            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 10.0f, true, Color.gray);
+            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 10.0f, 0.0f, Color.gray);
             Destroy(this);
         }
     }
