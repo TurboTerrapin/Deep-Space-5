@@ -16,8 +16,6 @@ public class ComputerRegulator : NetworkBehaviour, IControllable, IPowerable, II
     //CLASS CONSTANTS
     private static Vector3 BUTTON_MOVE_DIRECTION = new Vector3(0.002f, -0.004f, -0.002f);
     private static float BUTTON_PRESS_TIME = 0.12f;
-    private static Color ACTIVE_COLOR = new Color(0.0f, 1.0f, 0.0f);
-    private static Color INACTIVE_COLOR = new Color(1.0f, 0.0f, 0.0f);
     private static Color[] PROGRAM_COLORS = new Color[] { ReferenceAssistor.COLOR_OPTIONS[0], ReferenceAssistor.COLOR_OPTIONS[1], ReferenceAssistor.COLOR_OPTIONS[3], ReferenceAssistor.COLOR_OPTIONS[2] };
 
     private static string[] PROGRAM_NAMES = new string[] { "RESEARCH", "SECURITY", "DATA STORAGE", "LIFE SUPPORT" };
@@ -39,7 +37,7 @@ public class ComputerRegulator : NetworkBehaviour, IControllable, IPowerable, II
     public List<GameObject> computer_regulator_buttons = null;
 
     private GameObject header;
-    private GameObject bullets;
+    private CanvasGroup[] bullets = new CanvasGroup[5];
     private GameObject footer;
 
     private int current_page = 0; //0-3, research, security, data storage, life support
@@ -70,7 +68,10 @@ public class ComputerRegulator : NetworkBehaviour, IControllable, IPowerable, II
     private void Start()
     {
         header = computer_regulator_display.transform.GetChild(0).gameObject;
-        bullets = computer_regulator_display.transform.GetChild(1).gameObject;
+        for (int i = 0; i < 5; i++)
+        {
+            bullets[i] = computer_regulator_display.transform.GetChild(1).GetChild(i).GetComponent<CanvasGroup>();
+        }
         footer = computer_regulator_display.transform.GetChild(2).gameObject;
 
         hud_info = new HUDInfo(CONTROL_NAME);
@@ -188,7 +189,9 @@ public class ComputerRegulator : NetworkBehaviour, IControllable, IPowerable, II
         //adjust bullets
         for (int i = 0; i < 5; i++)
         {
-            bullets.transform.GetChild(i).GetChild(2).GetComponent<TMP_Text>().SetText(PROGRAM_FEATURES[current_page][i]);
+            bullets[i].transform.GetComponent<UnityEngine.UI.RawImage>().color = page_color;
+            bullets[i].transform.GetChild(3).GetComponent<TMP_Text>().SetText(PROGRAM_FEATURES[current_page][i]);
+            bullets[i].transform.GetChild(3).GetComponent<TMP_Text>().color = page_color;
         }
 
         //adjust footer
@@ -217,28 +220,26 @@ public class ComputerRegulator : NetworkBehaviour, IControllable, IPowerable, II
         //adjust bullets
         for (int i = 0; i < 5; i++)
         {
-            Color c = page_color;
-            if (i != current_selection)
+            float a = 0.2f;
+            if (current_selection == i)
             {
-                c.a = 0.2f;
+                a = 1.0f;
             }
-            bullets.transform.GetChild(i).GetComponent<UnityEngine.UI.RawImage>().color = c;
-            bullets.transform.GetChild(i).GetChild(2).GetComponent<TMP_Text>().color = c;
-            c = ACTIVE_COLOR;
-            if (active_programs[current_page][i] == false)
-            {
-                c = INACTIVE_COLOR;
-            }
-            if (i != current_selection)
-            {
-                c.a = 0.2f;
-            }
-            bullets.transform.GetChild(i).GetChild(1).GetComponent<UnityEngine.UI.RawImage>().color = c;
+            bullets[i].alpha = a;
+            bullets[i].transform.GetChild(1).gameObject.SetActive(!active_programs[current_page][i]);
+            bullets[i].transform.GetChild(2).gameObject.SetActive(active_programs[current_page][i]);
         }
 
         //adjust footer
-        footer.transform.GetChild(3).GetChild(1).gameObject.SetActive(active_programs[current_page][current_selection]);
-        footer.transform.GetChild(3).GetChild(3).gameObject.SetActive(!active_programs[current_page][current_selection]);
+        float active_a = 0.2f;
+        float inactive_a = 1.0f;
+        if (active_programs[current_page][current_selection] == true)
+        {
+            active_a = 1.0f;
+            inactive_a = 0.2f;
+        }
+        footer.transform.GetChild(3).GetChild(0).GetComponent<CanvasGroup>().alpha = active_a;
+        footer.transform.GetChild(3).GetChild(1).GetComponent<CanvasGroup>().alpha = inactive_a;
     }
 
     IEnumerator buttonPress(int index, int pg, int s)

@@ -3,7 +3,7 @@
     - Meant to temporarily jam signals
     - Adds COUNTDOWN_ADJUSTMENT_TIME to detection countdown
     Contributor(s): Jake Schott
-    Last Updated: 8/25/2026
+    Last Updated: 12/7/2026
 */
 
 using System.Collections;
@@ -18,7 +18,7 @@ public class SignalJammer : NetworkBehaviour, IControllable, IPowerable, IIKTarg
     private static float RESET_TIME = 15.0f; //seconds
     private static float BUTTON_PUSH_TIME = 1.0f; //seconds
     private static int COUNTDOWN_ADJUSTMENT_TIME = 30; //seconds, how long to add to detection countdown when activated
-    private static Vector3 BUTTON_FINAL_POS = new Vector3(-2.4599f, -0.6773f, 2.1674f);
+    private static Vector3 BUTTON_FINAL_POS = new Vector3(-0.003f, -0.008f, 0.0f);
     private static float BAR_ANIMATION_TIME = 0.2f; //bars change every 0.2 seconds
     private static Color BLUE = new Color(0.0f, 0.84f, 1.0f, 1.0f);
     private static Color RED = new Color(1.0f, 0.0f, 0.0f, 1.0f);
@@ -34,12 +34,10 @@ public class SignalJammer : NetworkBehaviour, IControllable, IPowerable, IIKTarg
     public GameObject signal_jam_display;
     public GameObject signal_indicators;
 
-
     private bool is_powered = false;
     private float jam_time = 0.0f;
     private Coroutine signal_jam_coroutine = null;
     private Coroutine bars_animation_coroutine = null;
-    private Vector3 button_initial_pos;
 
     private static HUDInfo hud_info = null;
 
@@ -54,8 +52,6 @@ public class SignalJammer : NetworkBehaviour, IControllable, IPowerable, IIKTarg
 
     private void Start()
     {
-        button_initial_pos = signal_jam_button.transform.localPosition;
-
         hud_info = new HUDInfo(CONTROL_NAME, MAX_POWER_CONSUMPTION);
         BUTTONS.Add(new Button(CONTROL_DESCS[0], CONTROL_INDEXES[0], false, true));
         hud_info.setButtons(BUTTONS);
@@ -175,7 +171,7 @@ public class SignalJammer : NetworkBehaviour, IControllable, IPowerable, IIKTarg
     IEnumerator signalJam()
     {
         //button push
-        for (int i = 0; i <= 1; i++)
+        for (int i = 0; i < 2; i++)
         {
             float half_time = BUTTON_PUSH_TIME * 0.5f;
             float push_time = half_time;
@@ -191,7 +187,7 @@ public class SignalJammer : NetworkBehaviour, IControllable, IPowerable, IIKTarg
                     push_percentage = (push_time / half_time);
                 }
 
-                signal_jam_button.transform.localPosition = Vector3.Lerp(button_initial_pos, BUTTON_FINAL_POS, push_percentage);
+                signal_jam_button.transform.localPosition = Vector3.Lerp(Vector3.zero, BUTTON_FINAL_POS, push_percentage);
 
                 yield return null;
             }
@@ -334,6 +330,7 @@ public class SignalJammer : NetworkBehaviour, IControllable, IPowerable, IIKTarg
             ReferenceAssistor.Instance.scenario_manager.addCountdownTime(COUNTDOWN_ADJUSTMENT_TIME);
         }
 
+        ReferenceAssistor.Instance.stat_tracker.incrementStat("SignalJams");
         if (signal_jam_coroutine != null)
         {
             StopCoroutine(signal_jam_coroutine);

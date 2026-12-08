@@ -216,6 +216,7 @@ public class SelfDestruct : NetworkBehaviour, IControllable, IPowerable, IIKTarg
         if (destructing == true)
         {
             ReferenceAssistor.Instance.audio_manager.AddNotification(4, self_destruct_notifications[0]);
+            ReferenceAssistor.Instance.stat_tracker.incrementStat("DestructAttempts");
             BUTTON_LISTS[1][0].updateDesc(CONTROL_DESCS[3]);
             if (correct_code_flasher_coroutine != null)
             {

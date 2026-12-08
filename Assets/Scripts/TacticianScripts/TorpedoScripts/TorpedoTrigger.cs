@@ -118,8 +118,8 @@ public class TorpedoTrigger : NetworkBehaviour, IControllable, IPowerable, IIKTa
         trigger_base.transform.localPosition = Vector3.Lerp(trigger_base_initial_pos, TRIGGER_BASE_FINAL_POS, trigger_base_distance_percentage);
 
         float trigger_lever_rotation = Mathf.Max(0.0f, (trigger_percentage - 0.5f) / 0.5f);
-        trigger_base.transform.GetChild(0).localRotation = Quaternion.Euler(158.0f + (trigger_lever_rotation * -15f), 180.0f, 90.0f);
-
+        trigger_base.transform.GetChild(0).localRotation = Quaternion.Euler(338.0f + (trigger_lever_rotation * -15f), 0.0f, -90.0f);
+            
         //update lit indicators
         if (is_powered == true)
         {
@@ -144,7 +144,8 @@ public class TorpedoTrigger : NetworkBehaviour, IControllable, IPowerable, IIKTa
 
     IEnumerator pushRedButton()
     {
-        for (int i = 0; i <= 1; i++)
+        ReferenceAssistor.Instance.stat_tracker.incrementStat("TorpedoesFired");
+        for (int i = 0; i < 2; i++)
         {
             float half_time = RED_BUTTON_PUSH_TIME * 0.5f;
             float push_time = half_time;

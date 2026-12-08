@@ -16,7 +16,7 @@ public class BWEmitter : MonoBehaviour, IDamageable, ITorpedoTargetable, IPhaser
 
     public BlackAndWhite black_and_white;
 
-    private float emitter_health = 1.0f;
+    private float emitter_health = 0.2f;
     private bool protected_by_shields = true;
     private Coroutine spin_coroutine = null;
     private Coroutine flash_coroutine = null;
@@ -92,7 +92,7 @@ public class BWEmitter : MonoBehaviour, IDamageable, ITorpedoTargetable, IPhaser
         //handle destruction
         if (emitter_health <= 0.0f)
         {
-            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 15.0f, true, Color.gray);
+            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 15.0f, 0.0f, Color.gray);
             black_and_white.onEmitterDestroyed(gameObject);
         }
     }

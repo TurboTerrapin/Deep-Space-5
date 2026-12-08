@@ -1,7 +1,7 @@
 /*
     Minefield.cs
     Contributor(s): Henryk Musial
-    Last Updated: 8/11/2026
+    Last Updated: 12/5/2026
 */
 
 using System.Collections;
@@ -60,10 +60,12 @@ public class Minefield : NetworkBehaviour, IScenario, IEmissionSusceptible, IBro
             return;
         }
 
+        // Spawn collectible clusters
+        List<OffLimitsSpawnLocation> offLimitsSpawnLocations = SpawnLocationHelper.spawnCollectibleClusters(2, new Vector2(0.0f, 2500.0f), 250.0f, 1500.0f);
+
         // Spawn mines (half normal, half seeker)
         float minDistance = 250.0f;
-        List<Vector3> positions =
-            ReferenceAssistor.Instance.scenario_manager.generateSpawnLocations(minDistance, MINE_QUANTITY, null);
+        List<Vector3> positions = SpawnLocationHelper.generateSpawnLocations(minDistance, MINE_QUANTITY, offLimitsSpawnLocations);
 
         Transform world_root = ReferenceAssistor.Instance.world_root.transform;
 

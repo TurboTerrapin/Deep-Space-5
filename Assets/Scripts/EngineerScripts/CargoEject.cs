@@ -2,7 +2,7 @@
     CargoEject.cs
     - Handles selecting and ejecting of items
     Contributor(s): Jake Schott
-    Last Updated: 8/23/2026
+    Last Updated: 12/2/2026
 */
 
 using System.Collections;
@@ -17,7 +17,6 @@ public class CargoEject : NetworkBehaviour, IControllable, IPowerable, IIKTarget
     private static float SELECTION_ADJUSTMENT_TIME = 0.25f;
     private static float ITEM_TYPE_ADJUSTMENT_TIME = 0.5f;
     private static float EJECT_CONFIRMATION_TIME = 0.8f;
-    private static float CARGO_TRANSFORM_ADJUSTMENT_TIME = 3.0f;
     private static Vector3 ITEM_TYPE_SWITCH_DIRECTION = new Vector3(-0.0182f, 0.0f, -0.0182f);
     private static float[] SPAWN_X_COORDINATES = new float[] { -3.3f, 3.3f }; //cargo spawn positions so they don't bump into each other
 
@@ -31,6 +30,7 @@ public class CargoEject : NetworkBehaviour, IControllable, IPowerable, IIKTarget
     public GameObject cargo_eject_item_type_switch;
     public GameObject cargo_eject_item_variation_switch;
     public GameObject cargo_eject_dial;
+    public GameObject escape_pod_actual_prefab;
     public ShipExteriorFeatures ship_exterior_features;
     public AudioSource cargo_eject_boop_sound;
     public List<AudioSource> cargo_eject_sounds = null;
@@ -40,7 +40,6 @@ public class CargoEject : NetworkBehaviour, IControllable, IPowerable, IIKTarget
 
     private bool is_powered = false;
     private int spawn_index = 0; //either 0 or 1 (corresponds to SPAWN_X_COORDINATES)
-    private float last_spawned_distance = 120.0f; //used to prevent collisions on laucnh
     private int item_type_category = 0;
     private int item_variation_index = 0;
     private string item_serial_num = "";
@@ -360,34 +359,30 @@ public class CargoEject : NetworkBehaviour, IControllable, IPowerable, IIKTarget
     }
 
     //run by the host to push the launched cargo item away from the ship
-    IEnumerator cargoTransformAdjustment(GameObject ejected_item)
+    IEnumerator ejectionTransformAdjustment(GameObject ejected_item, bool is_escape_pod)
     {
-        Transform spaceship = GameObject.FindGameObjectWithTag("Spaceship").transform;
-
-        float anim_time = CARGO_TRANSFORM_ADJUSTMENT_TIME;
-        last_spawned_distance -= 5.0f;
-        if (last_spawned_distance < 90.0f)
-        {
-            last_spawned_distance = 120.0f;
-        }
-
         Collider c = ejected_item.GetComponent<Collider>();
         c.excludeLayers = LayerMask.GetMask("ShipColliders");
 
-        while (ejected_item != null && anim_time > 0.0f)
+        if (is_escape_pod == true) //escape pod gets extra juice
         {
-            anim_time = Mathf.Max(0.0f, anim_time - Time.deltaTime);
-
-            ejected_item.transform.localPosition = new Vector3(ejected_item.transform.localPosition.x, ejected_item.transform.localPosition.y, Mathf.Lerp(last_spawned_distance, 65.0f, anim_time / CARGO_TRANSFORM_ADJUSTMENT_TIME));
-
-            yield return null;
+            ejected_item.GetComponent<Rigidbody>().AddForce(ejected_item.transform.up * 20.0f, ForceMode.VelocityChange);
         }
+        else //other cargo gets slight push
+        {
+            ejected_item.GetComponent<Rigidbody>().AddForce(ReferenceAssistor.Instance.spaceship.transform.forward * 25.0f, ForceMode.VelocityChange);
+        }
+
+        yield return new WaitForSeconds(1.0f);
 
         if (ejected_item != null)
         {
-            Transform world_root = GameObject.FindGameObjectWithTag("WorldRoot").transform;
-            ejected_item.GetComponent<NetworkObject>().TrySetParent(world_root, true);
+            ejected_item.GetComponent<NetworkObject>().TrySetParent(ReferenceAssistor.Instance.world_root.transform, true);
             c.excludeLayers = LayerMask.GetMask("None");
+            if (is_escape_pod == true)
+            {
+                ReferenceAssistor.Instance.scenario_manager.addActiveEscapePod(ejected_item);
+            }
         }
     }
 
@@ -400,7 +395,7 @@ public class CargoEject : NetworkBehaviour, IControllable, IPowerable, IIKTarget
         //spawn item as a NetworkObject if host
         if (NetworkManager.Singleton.IsHost == true)
         {
-            spawnAndEjectItem();
+            spawnAndEjectItem(getEjectItemIndex());
         }
         cargo_eject_sounds[spawn_index].Play();
 
@@ -435,20 +430,35 @@ public class CargoEject : NetworkBehaviour, IControllable, IPowerable, IIKTarget
     }
 
     //only run by the host
-    private void spawnAndEjectItem()
+    private void spawnAndEjectItem(int eject_item_index)
     {
-        Transform spaceship = GameObject.FindGameObjectWithTag("Spaceship").transform;
-        GameObject ejected_item = GameObject.Instantiate(ReferenceAssistor.Instance.collectible_items[getEjectItemIndex()], spaceship);
+        Transform spaceship = ReferenceAssistor.Instance.spaceship.transform;
+        GameObject ejected_item;
+        if (eject_item_index != 1) //not an escape pod
+        {
+            ejected_item = GameObject.Instantiate(ReferenceAssistor.Instance.collectible_items[eject_item_index], spaceship);
+        }
+        else //escape pod
+        {
+            ejected_item = GameObject.Instantiate(escape_pod_actual_prefab, spaceship);
+        }
 
         spawn_index = 1 - spawn_index;
         ejected_item.transform.position = spaceship.transform.position + (spaceship.transform.right * SPAWN_X_COORDINATES[spawn_index]) + new Vector3(0.0f, -10.5f, 0.0f) + (spaceship.forward * 65.0f);
         ejected_item.transform.rotation = spaceship.rotation;
         Vector3 curr_rotation = ejected_item.transform.rotation.eulerAngles;
-        ejected_item.transform.rotation = Quaternion.Euler(curr_rotation.x + Random.Range(-15.0f, 15.0f), curr_rotation.y + Random.Range(-15.0f, 15.0f), curr_rotation.z + Random.Range(-15.0f, 15.0f));
+        if (eject_item_index != 1) //not an escape pod
+        {
+            ejected_item.transform.rotation = Quaternion.Euler(curr_rotation.x + Random.Range(-15.0f, 15.0f), curr_rotation.y + Random.Range(-15.0f, 15.0f), curr_rotation.z + Random.Range(-15.0f, 15.0f));
+            ejected_item.GetComponent<CollectibleItem>().setSerialNumber(item_serial_num);
+        }
+        else //escape pod
+        {
+            ejected_item.transform.localRotation = Quaternion.Euler(90.0f, 0.0f, 0.0f);
+        }
         ejected_item.GetComponent<NetworkObject>().SpawnWithOwnership(0, true);
         ejected_item.GetComponent<NetworkObject>().TrySetParent(spaceship, true);
-        ejected_item.GetComponent<CollectibleItem>().setSerialNumber(item_serial_num);
-        StartCoroutine(cargoTransformAdjustment(ejected_item));
+        StartCoroutine(ejectionTransformAdjustment(ejected_item, (eject_item_index == 1)));
     }
 
     private bool getCurrentlyEjectable()
@@ -620,6 +630,7 @@ public class CargoEject : NetworkBehaviour, IControllable, IPowerable, IIKTarget
             item_serial_num = ship_inventory.removeItem(item_type_category, item_variation_index);
         }
 
+        ReferenceAssistor.Instance.stat_tracker.incrementStat("ItemsEjected");
         item_eject_coroutine = StartCoroutine(itemLaunch());
     }
 }

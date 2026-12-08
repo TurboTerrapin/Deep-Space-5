@@ -141,7 +141,7 @@ public class EffectsHandler : MonoBehaviour
         return e;
     }
 
-    public void createExplosion(Vector3 location, bool visual_only)
+    public void createExplosion(Vector3 location, float explosion_damage)
     {
         if (NetworkManager.Singleton.IsHost == false)
         {
@@ -151,11 +151,11 @@ public class EffectsHandler : MonoBehaviour
         GameObject e = spawnExplosion(location);
         if (e != null)
         {
-            e.GetComponent<ExplosionTransmitter>().transmitExplosionRPC(visual_only);
+            e.GetComponent<ExplosionTransmitter>().transmitExplosionRPC(explosion_damage);
         }
     }
 
-    public void createExplosion(Vector3 location, float size, bool visual_only)
+    public void createExplosion(Vector3 location, float size, float explosion_damage)
     {
         if (NetworkManager.Singleton.IsHost == false)
         {
@@ -165,11 +165,11 @@ public class EffectsHandler : MonoBehaviour
         GameObject e = spawnExplosion(location);
         if (e != null)
         {
-            e.GetComponent<ExplosionTransmitter>().transmitExplosionRPC(size, visual_only);
+            e.GetComponent<ExplosionTransmitter>().transmitExplosionRPC(size, explosion_damage);
         }
     }
 
-    public void createExplosion(Vector3 location, float size, bool visual_only, Color explosion_color)
+    public void createExplosion(Vector3 location, float size, float explosion_damage, Color explosion_color)
     {
         if (NetworkManager.Singleton.IsHost == false)
         {
@@ -179,11 +179,11 @@ public class EffectsHandler : MonoBehaviour
         GameObject e = spawnExplosion(location);
         if (e != null)
         {
-            e.GetComponent<ExplosionTransmitter>().transmitExplosionRPC(size, visual_only, explosion_color);
+            e.GetComponent<ExplosionTransmitter>().transmitExplosionRPC(size, explosion_damage, explosion_color);
         }
     }
 
-    public void createExplosion(Vector3 location, float size, bool visual_only, Color base_color, Color accent_color)
+    public void createExplosion(Vector3 location, float size, float explosion_damage, Color base_color, Color accent_color)
     {
         if (NetworkManager.Singleton.IsHost == false)
         {
@@ -193,7 +193,7 @@ public class EffectsHandler : MonoBehaviour
         GameObject e = spawnExplosion(location);
         if (e != null)
         {
-            e.GetComponent<ExplosionTransmitter>().transmitExplosionRPC(size, visual_only, base_color, accent_color);
+            e.GetComponent<ExplosionTransmitter>().transmitExplosionRPC(size, explosion_damage, base_color, accent_color);
         }
     }
 }

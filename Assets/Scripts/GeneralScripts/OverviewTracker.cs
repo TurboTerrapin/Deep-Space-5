@@ -4,7 +4,7 @@
     - Handles distance to DSF
     - Handles updating the screen in back of bridge
     Contributor(s): Jake Schott
-    Last Updated: 9/29/2026
+    Last Updated: 11/26/2026
 */
 
 using TMPro;
@@ -52,8 +52,8 @@ public class OverviewTracker : MonoBehaviour
     public void updateOverviewDisplay(float percentage_to_DSF)
     {
         overview_display.transform.GetChild(1).GetComponent<UnityEngine.UI.Image>().fillAmount = Mathf.Max(0.01f, percentage_to_DSF);
-        overview_display.transform.GetChild(4).GetComponent<TMP_Text>().SetText("DISTANCE REMAINING: " + getDistanceToDSF(percentage_to_DSF) + " ly");
-        overview_display.transform.GetChild(5).GetComponent<TMP_Text>().SetText("STARDATE: " + getStardate(percentage_to_DSF));
+        overview_display.transform.GetChild(3).GetChild(2).GetComponent<TMP_Text>().SetText(getDistanceToDSF(percentage_to_DSF) + " ly");
+        overview_display.transform.GetChild(5).GetChild(2).GetComponent<TMP_Text>().SetText(getStardate(percentage_to_DSF));
         if (percentage_to_DSF == 1.0f)
         {
             overview_display.transform.GetChild(1).GetChild(1).GetComponent<UnityEngine.UI.RawImage>().color = new Color(0.0f, 0.84f, 1.0f, 1.0f);

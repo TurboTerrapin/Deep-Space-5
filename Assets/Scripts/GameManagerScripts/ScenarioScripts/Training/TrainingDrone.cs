@@ -2,7 +2,7 @@
     TrainingDrone.cs
     - Handles the training drones in the TrainingEnvironment scene
     Contributor(s): Jake Schott
-    Last Updated: 10/4/2026
+    Last Updated: 12/6/2026
 */
 
 using Unity.Netcode;
@@ -18,9 +18,12 @@ public class TrainingDrone : NetworkBehaviour, IDamageable, IPhaserTargetable, I
     private static float ROTATION_SPEED = 0.5f;
     private static float MOVE_SPEED = 7.5f;
     private static Color EXPLOSION_COLOR = Color.red;
+    private static float EXPLOSION_SIZE = 25.0f;
+    private static float EXPLOSION_DAMAGE = 10.0f;
     private static float FIRE_TIME = 1.0f;
     private static float PHASER_DAMAGE = 5.0f; //how much damage each phaser hit does to ship
     private static float PHASER_COOLDOWN_TIME = 1.0f; //time in seconds between phaser fires
+    private static LayerMask PHASER_TARGET_LAYER = 0;
 
     public GameObject drone_flashing_indicators;
     public GameObject drone_phaser_source;
@@ -29,11 +32,19 @@ public class TrainingDrone : NetworkBehaviour, IDamageable, IPhaserTargetable, I
     public LineRenderer drone_line_renderer;
 
     private Transform target_ship;
-    private GameObject current_target;
+    private GameObject phaser_target;
     private bool permanently_disabled = false;
     private float health = 15.0f;
     private Coroutine phaser_fire_coroutine = null;
     private Coroutine drone_flash_coroutine = null;
+
+    private void Start()
+    {
+        if (PHASER_TARGET_LAYER == 0)
+        {
+            PHASER_TARGET_LAYER = LayerMask.GetMask(new string[] { "CollisionObjects", "ShipColliders" });
+        }
+    }
 
     public void initializeDrone()
     {
@@ -42,19 +53,42 @@ public class TrainingDrone : NetworkBehaviour, IDamageable, IPhaserTargetable, I
         drone_flash_coroutine = StartCoroutine(droneFlash(ReferenceAssistor.Instance.lit_red, 1.0f, false));
     }
 
-    private void lookAndMoveTowardsShip(float distance_to_ship)
+    private GameObject getTarget()
+    {
+        float distance_to_ship = Vector3.Distance(transform.position, target_ship.position);
+
+        float distance_to_escape_pod = float.MaxValue;
+        GameObject closest_escape_pod = ReferenceAssistor.Instance.scenario_manager.getClosestEscapePodInRange(transform.position, DETECTION_RANGE);
+        if (closest_escape_pod != null)
+        {
+            distance_to_escape_pod = Vector3.Distance(transform.position, closest_escape_pod.transform.position);
+        }
+
+        if (distance_to_escape_pod < distance_to_ship)
+        {
+            return closest_escape_pod;
+        }
+        else if (distance_to_ship < DETECTION_RANGE)
+        {
+            return target_ship.gameObject;
+        }
+
+        return null;
+    }
+
+    private void lookAndMoveTowardsTarget(Transform target)
     {
         //determine direction to ship
-        Vector3 target_direction = (target_ship.position - transform.position).normalized;
+        Vector3 target_direction = (target.position - transform.position).normalized;
 
         //face the ship over time
         Quaternion target_rotation = Quaternion.LookRotation(target_direction);
         transform.rotation = Quaternion.Slerp(transform.rotation, target_rotation, Time.deltaTime * ROTATION_SPEED);
 
         //move towards the ship if above movement range
-        if (distance_to_ship > MOVEMENT_RANGE && Quaternion.Angle(transform.rotation, target_rotation) < MOVEMENT_ANGLE)
+        if (Vector3.Distance(target.position, transform.position) > MOVEMENT_RANGE && Quaternion.Angle(transform.rotation, target_rotation) < MOVEMENT_ANGLE)
         {
-            transform.position = Vector3.MoveTowards(transform.position, target_ship.position, Time.deltaTime * MOVE_SPEED);
+            transform.position = Vector3.MoveTowards(transform.position, target.position, Time.deltaTime * MOVE_SPEED);
         }
     }
 
@@ -62,44 +96,53 @@ public class TrainingDrone : NetworkBehaviour, IDamageable, IPhaserTargetable, I
     {
         while (target_ship != null && permanently_disabled == false)
         {
-            float distance_to_ship = Vector3.Distance(transform.position, target_ship.position);
+            GameObject current_target = getTarget();
+            float distance_to_target = float.MaxValue;
+            if (current_target != null)
+            {
+                distance_to_target = Vector3.Distance(transform.position, current_target.transform.position);
+            }
 
-            if (phaser_fire_coroutine == null && distance_to_ship <= DETECTION_RANGE)
+            if (phaser_fire_coroutine == null && distance_to_target <= DETECTION_RANGE)
             {
                 //check for collision point (and if hit something that isn't our target on the way there, then set the target to null to stop damage)
-                if (Physics.Raycast(new Ray(drone_phaser_origin.transform.position, drone_phaser_origin.transform.forward), out RaycastHit hit, Minefield.DETECTION_RANGE, LayerMask.GetMask("ShipColliders")))
+                if (Physics.Raycast(new Ray(drone_phaser_origin.transform.position, drone_phaser_origin.transform.forward), out RaycastHit hit, DETECTION_RANGE, PHASER_TARGET_LAYER))
                 {
                     Vector3 beam_end = hit.point;
-                    current_target = hit.collider.gameObject;
+                    phaser_target = hit.collider.gameObject;
                     //check if hit ship
-                    if (current_target.GetComponent<ShipCollider>() != null)
+                    if (phaser_target.GetComponent<IDamageable>() != null)
                     {
-                        firePhaserRPC(beam_end);
+                        firePhaserRPC(beam_end, (phaser_target == target_ship.gameObject));
                     }
                 }
             }
 
-            if (distance_to_ship <= DETECTION_RANGE)
+
+            if (current_target != null)
             {
-                lookAndMoveTowardsShip(distance_to_ship);
+                lookAndMoveTowardsTarget(current_target.transform);
             }
 
             yield return null;
         }
     }
 
-    IEnumerator phaserFire(Vector3 beam_end)
+    IEnumerator phaserFire(Vector3 beam_end, bool targeting_ship)
     {
         drone_line_renderer.enabled = true;
 
         //give warning
-        ReferenceAssistor.Instance.module_handlers[1].GetComponent<ThreatDetectors>().adjustPhaserWarningTime(FIRE_TIME + 1.2f);
+        if (targeting_ship == true)
+        {
+            ReferenceAssistor.Instance.module_handlers[1].GetComponent<ThreatDetectors>().adjustPhaserWarningTime(FIRE_TIME + 1.2f);
+        }
 
         //slight delay
         yield return new WaitForSeconds(0.5f);
 
         //apply damage
-        current_target.GetComponent<ShipCollider>().damage(PHASER_DAMAGE, IDamageable.DamageType.EnemyPhaser);
+        phaser_target.GetComponent<IDamageable>().damage(PHASER_DAMAGE, IDamageable.DamageType.EnemyPhaser);
 
         drone_line_renderer.SetPosition(1, beam_end);
         drone_phaser_sound.pitch = 1.25f;
@@ -178,7 +221,7 @@ public class TrainingDrone : NetworkBehaviour, IDamageable, IPhaserTargetable, I
                 {
                     GetComponent<NetworkObject>().Despawn(true);
                 }
-                ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 25.0f, false, EXPLOSION_COLOR);
+                ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, EXPLOSION_SIZE, EXPLOSION_DAMAGE, EXPLOSION_COLOR);
                 Destroy(this);
             }
         }
@@ -196,14 +239,14 @@ public class TrainingDrone : NetworkBehaviour, IDamageable, IPhaserTargetable, I
 
 
     [Rpc(SendTo.Everyone)]
-    private void firePhaserRPC(Vector3 beam_end)
+    private void firePhaserRPC(Vector3 beam_end, bool targeting_ship)
     {
         if (phaser_fire_coroutine != null)
         {
             StopCoroutine(phaser_fire_coroutine);
         }
 
-        phaser_fire_coroutine = StartCoroutine(phaserFire(beam_end));
+        phaser_fire_coroutine = StartCoroutine(phaserFire(beam_end, targeting_ship));
     }
 
     [Rpc(SendTo.Everyone)]

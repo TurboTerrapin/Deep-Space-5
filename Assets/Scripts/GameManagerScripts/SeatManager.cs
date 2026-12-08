@@ -8,7 +8,7 @@
     - Handles storing/giving seat indexes (where they are shifted)
     - Handles weird captain chair mechanics (the moving parts)
     Contributor(s): Jake Schott
-    Last Updated: 9/5/2026
+    Last Updated: 11/27/2026
 */
 
 using System.Collections;
@@ -25,7 +25,7 @@ public class SeatManager : NetworkBehaviour
     public static Vector2[][] SEAT_COORDINATES = new Vector2[4][]{
         new Vector2[]{ new Vector2(-0.92f, 0.0f), new Vector2(0.0f, 0.0f) }, //pilot seat positions
         new Vector2[]{ new Vector2(0.0f, 0.0f), new Vector2(0.92f, 0.0f) }, //tactician seat positions
-        new Vector2[]{ new Vector2(0.0f, 0.0f), new Vector2(-0.6f, -0.6f), new Vector2(-1.1f, -1.1f), new Vector2(-1.7f, -1.7f), new Vector2(-2.05f, -2.05f)}, //engineer seat positions
+        new Vector2[]{ new Vector2(0.0f, 0.0f), new Vector2(-0.57f, -0.57f), new Vector2(-1.085f, -1.085f), new Vector2(-1.75f, -1.75f), new Vector2(-2.19f, -2.19f)}, //engineer seat positions
         new Vector2[]{} //captain seat positions
     };
     public static Vector2[] SEAT_PUSH_IN_ADJUSTMENTS = new Vector2[] { new Vector2(0.0f, 0.33f), new Vector2(0.0f, 0.33f), new Vector2(0.23f, -0.23f), Vector2.zero }; //pilot, tactician, engineer, captain 
@@ -146,9 +146,9 @@ public class SeatManager : NetworkBehaviour
     public GameObject getSitDownPosition(int seat, Vector3 player_pos)
     {
         bool direction = getSitDownDirection(seat, player_pos);
-        if (direction == true) //needs to sit left, send right
+        if (direction == true) 
         {
-            return physical_seats[seat].transform.GetChild(1).gameObject;
+            return physical_seats[seat].transform.GetChild(1).gameObject; //needs to sit left, send right
         }
         return physical_seats[seat].transform.GetChild(0).gameObject; //needs to sit right, send left
     }
@@ -160,7 +160,7 @@ public class SeatManager : NetworkBehaviour
         {
             return true;
         }
-        else if (seat_indexes[seat] == SEAT_COORDINATES.Length) //seat to the right, send left
+        else if (seat_indexes[seat] == (SEAT_COORDINATES[seat].Length - 1)) //seat to the right, send left
         {
             return false;
         }

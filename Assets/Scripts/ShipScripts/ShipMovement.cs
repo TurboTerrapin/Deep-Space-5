@@ -6,7 +6,7 @@
     - Handles getting "stunned" when running into immovable objects
     - Tells ScenarioManager when ship reaches endpoint or leaves boundary for too long
     Contributor(s): Henryk Musial
-    Last Updated: 8/27/2026
+    Last Updated: 11/30/2026
 */
 
 using System.Collections;
@@ -19,6 +19,7 @@ public class ShipMovement : NetworkBehaviour
     private float maxThrusterSpeed = 15f;
     private float maxImpulseForwardSpeed = 50f;
     private float maxImpulseReverseSpeed = 20f;
+    private float maxSublightBurstSpeed = 150f;
 
     [Header("Rotation Settings")]
     private float rotationPower = 15.0f;
@@ -30,12 +31,13 @@ public class ShipMovement : NetworkBehaviour
 
     // Component references
     private ImpulseThrottle impulseThrottle;
+    private SublightBurst sublightBurst;
     private ShipSteering shipSteering;
     private HorizontalThrusters horizontalThrusters;
     private VerticalThrusters verticalThrusters;
     private FlyingInstruments flyingInstruments;
     private ProximityMap proximityMap;
-    private ScenarioMap scenarioMap;
+    private ScenarioNavigation scenarioNavigation;
     private ProbeController probeController;
 
     // Input values
@@ -70,12 +72,13 @@ public class ShipMovement : NetworkBehaviour
     private float exitSlope = 0.0f;
     private float[] exitIntercepts = new float[2];
     private bool insideBoundary = true;
-    private bool insideAltitudeBoundary = true; // Used for altitude boundary display in ScenarioMap
+    private bool insideAltitudeBoundary = true; // Used for altitude boundary display in scenarioNavigation
     private Coroutine boundaryCountdownCoroutine = null;
 
     private void AssignControlReferences()
     {
         impulseThrottle = ReferenceAssistor.Instance.module_handlers[0].GetComponent<ImpulseThrottle>();
+        sublightBurst = ReferenceAssistor.Instance.module_handlers[0].GetComponent<SublightBurst>();
         shipSteering = ReferenceAssistor.Instance.module_handlers[0].GetComponent<ShipSteering>();
         horizontalThrusters = ReferenceAssistor.Instance.module_handlers[0].GetComponent<HorizontalThrusters>();
         verticalThrusters = ReferenceAssistor.Instance.module_handlers[0].GetComponent<VerticalThrusters>();
@@ -83,7 +86,7 @@ public class ShipMovement : NetworkBehaviour
 
         flyingInstruments = ReferenceAssistor.Instance.module_handlers[0].GetComponent<FlyingInstruments>();
         proximityMap = ReferenceAssistor.Instance.module_handlers[1].GetComponent<ProximityMap>();
-        scenarioMap = ReferenceAssistor.Instance.module_handlers[2].GetComponent<ScenarioMap>();
+        scenarioNavigation = ReferenceAssistor.Instance.module_handlers[2].GetComponent<ScenarioNavigation>();
     }
 
     private void Start()
@@ -236,7 +239,7 @@ public class ShipMovement : NetworkBehaviour
     private Vector2 CalculatePoint(Vector2 pathPoint, float angleDifference)
     {
         float pathPointAngle = (Mathf.Rad2Deg * Mathf.Atan(pathPoint.y / pathPoint.x));
-        Vector2 returnPoint = ScenarioManager.getBoundaryPointFromAngle(pathPointAngle + angleDifference);
+        Vector2 returnPoint = SpawnLocationHelper.getBoundaryPointFromAngle(pathPointAngle + angleDifference);
         return returnPoint;
     }
 
@@ -284,8 +287,10 @@ public class ShipMovement : NetworkBehaviour
 
         currentImpulseSpeed = Mathf.MoveTowards(currentImpulseSpeed, newImpulseSpeed, 50.0f * dt);
 
+        float sublightBurstFactor = sublightBurst.getSublightBurstFactor();
         if (stunPushbackCoroutine != null)
         {
+            sublightBurstFactor = 0.0f;
             currentImpulseSpeed = stunFactor * (-maxImpulseForwardSpeed * 2.0f);
         }
 
@@ -299,6 +304,8 @@ public class ShipMovement : NetworkBehaviour
         {
             currentVelocity = currentVelocity.normalized * maxImpulseForwardSpeed;
         }
+
+        currentVelocity += (forward * (sublightBurstFactor * maxSublightBurstSpeed));
 
         if (worldRoot != null)
         {
@@ -518,21 +525,21 @@ public class ShipMovement : NetworkBehaviour
         {
             insideBoundary = withinBoundary;
             insideAltitudeBoundary = withinAltitudeBoundary;
-            scenarioMap.updateShipBoundaryStatus(insideBoundary, insideAltitudeBoundary);
+            scenarioNavigation.updateShipBoundaryStatus(insideBoundary, insideAltitudeBoundary);
         }
     }
 
     [Rpc(SendTo.Everyone)]
     private void ShipBoundaryCountdownChangeRPC(int countdownValue)
     {
-        scenarioMap.updateShipBoundaryCountdownStatus(countdownValue);
+        scenarioNavigation.updateShipBoundaryCountdownStatus(countdownValue);
     }
 
     [Rpc(SendTo.Everyone)]
     private void LateralMovementRPC(Vector3 newPosition)
     {
         // Update map
-        scenarioMap.updateShipLocation(newPosition);
+        scenarioNavigation.updateShipLocation(newPosition);
 
         // If host, check boundary
         if (NetworkManager.Singleton.IsHost == true)
@@ -547,14 +554,14 @@ public class ShipMovement : NetworkBehaviour
         proximityMap.rotateMap(shipRotation);
         string currentHeading = FlyingInstruments.getRoundedDegreeReading(shipRotation + 90.0f);
         flyingInstruments.updateCourseHeadingScreen(shipRotation, currentHeading);
-        scenarioMap.updateShipOrientation(shipRotation, currentHeading, GetTargetHeading());
+        scenarioNavigation.updateShipOrientation(shipRotation, currentHeading, GetTargetHeading());
     }
 
     [Rpc(SendTo.Everyone)]
     private void AltitudeChangeRPC(float shipAltitude)
     {
         flyingInstruments.updateAltimeterScreen(shipAltitude);
-        scenarioMap.updateAltitude(shipAltitude);
+        scenarioNavigation.updateAltitude(shipAltitude);
 
         // If host, check boundary
         if (NetworkManager.Singleton.IsHost == true)

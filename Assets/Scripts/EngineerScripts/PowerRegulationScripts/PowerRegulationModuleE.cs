@@ -1,8 +1,8 @@
 /*
     PowerRegulationModuleE.cs
-    - Handles the memorization switch minigame in the engineer position
+    - Handles the whack-a-mole mini-game in the engineer position 
     Contributor(s): Jake Schott
-    Last Updated: 5/9/2026
+    Last Updated: 11/29/2026
 */
 
 using System.Collections;
@@ -14,28 +14,30 @@ public class PowerRegulationModuleE : NetworkBehaviour, IControllable, IPowerReg
 {
     //CLASS CONSTANTS
     private static float SWITCH_TIME = 0.25f;
+    private static float MARKER_MOVE_TIME = 0.1f;
+    private static float[] MARKER_POSITIONS = new float[6] { -0.1025f, -0.0625f, -0.021f, 0.021f, 0.0625f, 0.1025f };
 
-    private string[] CONTROL_NAMES = new string[5] { "SECURITY CODE OPTION A", "SECURITY CODE OPTION B", "SECURITY CODE OPTION C", "SECURITY CODE OPTION D", "SECURITY CODE OPTION E" };
-    private static string INFO_MESSAGE = "Analyze the code and enter the five corresponding color symbols (in order) to complete the module.";
-    private List<string> CONTROL_DESCS = new List<string> { "GREEN", "BLUE" };
+    private string CONTROL_NAME = "THRUSTER HEAT REGULATOR";
+    private static string INFO_MESSAGE = "Match the corresponding color and switch to the dynamic marker to complete the module.";
+    private List<string> CONTROL_DESCS = new List<string> { "DOWN", "UP" };
     private List<int> CONTROL_INDEXES = new List<int>() { 4, 5 };
-    private List<Button>[] BUTTON_LISTS = new List<Button>[5] { new List<Button>(), new List<Button>(), new List<Button>(), new List<Button>(), new List<Button>() };
+    private List<Button>[] BUTTON_LISTS = new List<Button>[6] { new List<Button>(), new List<Button>(), new List<Button>(), new List<Button>(), new List<Button>(), new List<Button>() };
 
-    private List<string> ray_targets = new List<string> { "prse_switch_a", "prse_switch_b", "prse_switch_c", "prse_switch_d", "prse_switch_e" };
+    private List<string> ray_targets = new List<string> { "prse_switch_a", "prse_switch_b", "prse_switch_c", "prse_switch_d", "prse_switch_e", "prse_switch_f" };
 
     public GameObject prse_display;
-    public List<GameObject> prse_code_displays = null;
     public List<GameObject> prse_switches = null;
 
     private PowerRegulator power_regulator;
-    private UnityEngine.UI.RawImage symbol_icon;
-    private GameObject code_progress;
 
     private bool currently_active = false;
-    private int stage = 0;
-    private int[] correct_code = new int[4]{ 0, 0, 0, 0 };
-    private Coroutine code_sequence_coroutine = null;
-    private Coroutine code_input_coroutine = null;
+    private int[] current_colors = new int[2] { -1, -1 }; //0 index is down, 1 index is up
+    private int current_marker_slot = -1;
+    private bool current_marker_direction = true; //false is down, true is up 
+    private List<int> remaining_slots = new List<int>();
+    private Coroutine marker_blink_coroutine = null;
+    private Coroutine marker_move_coroutine = null;
+    private Coroutine switch_input_coroutine = null;
 
     private static HUDInfo hud_info = null;
 
@@ -51,17 +53,15 @@ public class PowerRegulationModuleE : NetworkBehaviour, IControllable, IPowerReg
 
     private void Start()
     {
-        power_regulator = GameObject.Find("PowerHandler").GetComponent<PowerRegulator>();
-        symbol_icon = prse_display.transform.GetChild(0).GetComponent<UnityEngine.UI.RawImage>();
-        code_progress = prse_display.transform.GetChild(1).gameObject;
+        power_regulator = ReferenceAssistor.Instance.power_manager.GetComponent<PowerRegulator>();
 
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 6; i++)
         {
             BUTTON_LISTS[i].Add(new Button(CONTROL_DESCS[0], CONTROL_INDEXES[0], false, true));
             BUTTON_LISTS[i].Add(new Button(CONTROL_DESCS[1], CONTROL_INDEXES[1], false, true));
         }
 
-        hud_info = new HUDInfo(CONTROL_NAMES[0]);
+        hud_info = new HUDInfo(CONTROL_NAME);
         hud_info.setButtons(BUTTON_LISTS[0], 7);
         hud_info.setInfo(INFO_MESSAGE);
     }
@@ -69,7 +69,6 @@ public class PowerRegulationModuleE : NetworkBehaviour, IControllable, IPowerReg
     public HUDInfo getHUDinfo(GameObject current_target)
     {
         int index = ray_targets.IndexOf(current_target.name);
-        hud_info.setTitle(CONTROL_NAMES[index]);
         hud_info.setButtons(BUTTON_LISTS[index], 7);
 
         return hud_info;
@@ -114,17 +113,29 @@ public class PowerRegulationModuleE : NetworkBehaviour, IControllable, IPowerReg
         }
         currently_active = false;
         prse_display.SetActive(false);
-        for (int i = 0; i < 2; i++)
-        {
-            prse_code_displays[i].SetActive(false);
-        }
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 6; i++)
         {
             BUTTON_LISTS[i][0].untoggle();
             BUTTON_LISTS[i][1].untoggle();
             BUTTON_LISTS[i][0].updateInteractable(false);
             BUTTON_LISTS[i][1].updateInteractable(false);
         }
+        if (marker_blink_coroutine != null)
+        {
+            StopCoroutine(marker_blink_coroutine);
+            marker_blink_coroutine = null;
+        }
+    }
+
+    private void generateNewColors()
+    {
+        List<int> color_options = new List<int>(){ 0, 1, 2, 3 };
+        color_options.Remove(current_colors[0]);
+        current_colors[0] = color_options[Random.Range(0, color_options.Count)];
+        color_options = new List<int>() { 0, 1, 2, 3 };
+        color_options.Remove(current_colors[0]);
+        color_options.Remove(current_colors[1]);
+        current_colors[1] = color_options[Random.Range(0, color_options.Count)];
     }
 
     public void unlockControl()
@@ -137,82 +148,30 @@ public class PowerRegulationModuleE : NetworkBehaviour, IControllable, IPowerReg
 
         if (NetworkManager.Singleton.IsHost == true)
         {
-            int first_symbol = Random.Range(0, 10);
-            correct_code[0] = first_symbol;
-            for (int i = 1; i < 4; i++)
-            {
-                List<int> possible_options = new List<int>();
-                for (int x = 0; x < 10; x++)
-                {
-                    if (correct_code[i - 1] != x && ((correct_code[i - 1] % 5) != (x % 5)))
-                    {
-                        possible_options.Add(x);
-                    }
-                }
-                correct_code[i] = possible_options[Random.Range(0, possible_options.Count)];
-            }
-            transmitNewCodeSequenceRPC(correct_code[0], correct_code[1], correct_code[2], correct_code[3]);
+            generateNewColors();
+            transmitModuleResetRPC(current_colors[0], current_colors[1], Random.Range(0, 6), Random.Range(0, 6));
         }
     }
 
-    private void displayAdjustment()
+    IEnumerator switchInput(int to_switch, bool up)
     {
-        for (int i = 0; i < 4; i++)
-        {
-            if (i < stage)
-            {
-                code_progress.transform.GetChild(i).gameObject.GetComponent<UnityEngine.UI.RawImage>().color = new Color(0.0f, 0.84f, 1.0f, 1.0f);
-            }
-            else
-            {
-                code_progress.transform.GetChild(i).gameObject.GetComponent<UnityEngine.UI.RawImage>().color = new Color(0.0f, 0.84f, 1.0f, 0.2f);
-            }
-            code_progress.transform.GetChild(i).GetChild(0).gameObject.SetActive(i >= stage);
-        }
-    }
-
-    IEnumerator cyclingCodeDisplay()
-    {
-        while (true)
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                UnityEngine.UI.RawImage matching_symbol = null;
-                if (correct_code[i] > 4) //green
-                {
-                    matching_symbol = prse_code_displays[1].transform.GetChild(correct_code[i] - 5).GetComponent<UnityEngine.UI.RawImage>();
-                }
-                else
-                {
-                    matching_symbol = prse_code_displays[0].transform.GetChild(correct_code[i]).GetComponent<UnityEngine.UI.RawImage>();
-                }
-                symbol_icon.texture = matching_symbol.texture;
-                symbol_icon.color = matching_symbol.color;
-                symbol_icon.gameObject.SetActive(true);
-                yield return new WaitForSeconds(1.25f);
-            }
-            symbol_icon.gameObject.SetActive(false);
-            yield return new WaitForSeconds(0.5f);
-        }
-    }
-
-    IEnumerator codeInput(int to_switch)
-    {
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 6; i++)
         {
             BUTTON_LISTS[i][0].updateInteractable(false);
             BUTTON_LISTS[i][1].updateInteractable(false);
         }
 
+        bool reset = false;
         float initial_rotation = -55.0f;
         float destination_rotation = -80.0f;
 
-        int switch_index = to_switch;
-        if (to_switch > 4) //green
+        int arrow_index = 1;
+        if (up == false)
         {
+            arrow_index = 0;
             destination_rotation = -30.0f;
-            switch_index -= 5;
         }
+        prse_display.transform.GetChild(to_switch + 2).GetChild(arrow_index).GetComponent<UnityEngine.UI.RawImage>().color = ReferenceAssistor.COLOR_OPTIONS[current_colors[arrow_index]];
 
         float anim_time = SWITCH_TIME;
         for (int i = 0; i < 2; i++)
@@ -230,54 +189,94 @@ public class PowerRegulationModuleE : NetworkBehaviour, IControllable, IPowerReg
                     switch_percentage = (curr_time / half_time);
                 }
 
-                prse_switches[switch_index].transform.localRotation = Quaternion.Euler(Mathf.Lerp(initial_rotation, destination_rotation, switch_percentage), 315.0f, 0.0f);
+                prse_switches[to_switch].transform.localRotation = Quaternion.Euler(Mathf.Lerp(initial_rotation, destination_rotation, switch_percentage), 315.0f, 0.0f);
 
                 yield return null;
             }
 
             if (i == 0)
             {
-                if (currently_active == true)
+                if (to_switch == current_marker_slot && up == current_marker_direction)
                 {
-                    if (correct_code[stage] == to_switch) //right code
+                    foreach (Transform t in prse_display.transform.GetChild(current_marker_slot + 2))
                     {
-                        power_regulator.playCorrectSound();
-                        if (stage >= 3) //last digit
-                        {
-                            if (NetworkManager.Singleton.IsHost == true)
-                            {
-                                transmitModuleCompletionRPC();
-                            }
-                        }
-                        else //not last digit
-                        {
-                            stage += 1;
-                            if (NetworkManager.Singleton.IsHost == true)
-                            {
-                                transmitStageChangeRPC(stage);
-                            }
-                        }
+                        t.GetComponent<UnityEngine.UI.RawImage>().color = new Color(0.1f, 0.1f, 0.1f);
                     }
-                    else //wrong code
+                    remaining_slots.Remove(current_marker_slot);
+                    power_regulator.playCorrectSound();
+                }
+                else
+                {
+                    if (NetworkManager.Singleton.IsHost == true)
                     {
-                        power_regulator.playIncorrectSound();
-                        stage = 0;
-                        if (NetworkManager.Singleton.IsHost == true)
-                        {
-                            transmitStageChangeRPC(stage);
-                        }
+                        reset = true;
+                        generateNewColors();
+                        List<int> possible_marker_options = new List<int>(){ 0, 1, 2, 3, 4, 5 };
+                        possible_marker_options.Remove(current_marker_slot);
+                        int top_marker_index = possible_marker_options[Random.Range(0, possible_marker_options.Count)];
+                        possible_marker_options.Remove(top_marker_index);
+                        int bottom_marker_index = possible_marker_options[Random.Range(0, possible_marker_options.Count)];
+                        transmitModuleResetRPC(current_colors[0], current_colors[1], top_marker_index, bottom_marker_index);
                     }
+                    power_regulator.playIncorrectSound();
                 }
             }
         }
 
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 6; i++)
         {
-            BUTTON_LISTS[i][0].updateInteractable(stage < 5 && currently_active == true);
-            BUTTON_LISTS[i][1].updateInteractable(stage < 5 && currently_active == true);
+            BUTTON_LISTS[i][0].updateInteractable(true);
+            BUTTON_LISTS[i][1].updateInteractable(true);
         }
 
-        code_input_coroutine = null;
+        if (NetworkManager.Singleton.IsHost == true && reset == false)
+        {
+            if (remaining_slots.Count == 0)
+            {
+                transmitModuleCompletionRPC();
+            }
+            else
+            {
+                transmitMarkerChangeRPC(remaining_slots[Random.Range(0, remaining_slots.Count)], Random.Range(0, 2) == 0);
+            }
+        }
+
+        switch_input_coroutine = null;
+    }
+
+    IEnumerator markerMove(GameObject marker_to_move, float dest_pos)
+    {
+        Vector3 start_pos = marker_to_move.transform.localPosition;
+        Vector3 end_pos = new Vector3(dest_pos, start_pos.y, start_pos.z);
+
+        float anim_time = MARKER_MOVE_TIME;
+        while (anim_time > 0.0f)
+        {
+            anim_time = Mathf.Max(0.0f, anim_time - Time.deltaTime);
+
+            marker_to_move.transform.localPosition = Vector3.Lerp(end_pos, start_pos, anim_time / MARKER_MOVE_TIME);
+
+            yield return null;
+        }
+
+        marker_move_coroutine = null;
+    }
+
+    IEnumerator markerBlinkLoop(GameObject marker_to_blink)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            prse_display.transform.GetChild(i).GetComponent<CanvasGroup>().alpha = 0.2f;
+        }
+        CanvasGroup canvas_group = marker_to_blink.GetComponent<CanvasGroup>();
+        while (true)
+        {
+            canvas_group.alpha = 1.0f;
+            yield return new WaitForSeconds(0.2f);
+
+            canvas_group.alpha = 0.2f;
+            yield return new WaitForSeconds(0.2f);
+        }
     }
 
     public void handleInputs(List<KeyCode> inputs, GameObject current_target, float dt, int position)
@@ -289,71 +288,105 @@ public class PowerRegulationModuleE : NetworkBehaviour, IControllable, IPowerReg
 
         int target_index = ray_targets.IndexOf(current_target.name);
 
-        if (code_input_coroutine == null && BUTTON_LISTS[0][0].getInteractable() == true)
+        if (switch_input_coroutine == null && BUTTON_LISTS[0][0].getInteractable() == true)
         {
-            if (PrimaryScript.checkInputIndex(CONTROL_INDEXES[0], inputs)) //green
+            if (PrimaryScript.checkInputIndex(CONTROL_INDEXES[0], inputs)) //down
             {
                 BUTTON_LISTS[target_index][0].toggle();
                 BUTTON_LISTS[target_index][1].updateInteractable(false);
-                codeInputRPC(target_index + 5, stage);
+                transmitSwitchInputRPC(target_index, false);
             }
-            else if (PrimaryScript.checkInputIndex(CONTROL_INDEXES[1], inputs)) //blue
+            else if (PrimaryScript.checkInputIndex(CONTROL_INDEXES[1], inputs)) //up
             {
                 BUTTON_LISTS[target_index][1].toggle();
                 BUTTON_LISTS[target_index][0].updateInteractable(false);
-                codeInputRPC(target_index, stage);
+                transmitSwitchInputRPC(target_index, true);
             }
         }
     }
 
     [Rpc(SendTo.Everyone)]
-    private void transmitStageChangeRPC(int new_stage) 
+    private void transmitModuleResetRPC(int bottom_color, int top_color, int bottom_marker_index, int top_marker_index)
     {
-        stage = new_stage;
-        displayAdjustment();
-    }
+        current_colors[0] = bottom_color;
+        current_colors[1] = top_color;
+        remaining_slots = new List<int>() { 0, 1, 2, 3, 4, 5 };
 
-    [Rpc(SendTo.Everyone)]
-    private void transmitNewCodeSequenceRPC(int code_a, int code_b, int code_c, int code_d)
-    {
-        correct_code[0] = code_a;
-        correct_code[1] = code_b;
-        correct_code[2] = code_c;
-        correct_code[3] = code_d;
-        stage = 0;
-        displayAdjustment();
-        
+        //update arrow colors and buttons
+        prse_display.SetActive(true);
         for (int i = 0; i < 2; i++)
         {
-            prse_code_displays[i].SetActive(true);
+            prse_display.transform.GetChild(i).GetComponent<UnityEngine.UI.RawImage>().color = ReferenceAssistor.COLOR_OPTIONS[current_colors[i]];
+            prse_display.transform.GetChild(i).GetChild(1).GetComponent<UnityEngine.UI.RawImage>().color = ReferenceAssistor.COLOR_OPTIONS[current_colors[i]];
         }
-
-        prse_display.SetActive(true);
-
-        for (int i = 0; i < 5; i++)
+        Color c_down = ReferenceAssistor.COLOR_OPTIONS[current_colors[0]];
+        c_down.a = 0.2f;
+        Color c_up = ReferenceAssistor.COLOR_OPTIONS[current_colors[1]];
+        c_up.a = 0.2f;
+        for (int i = 0; i < 6; i++)
         {
+            prse_display.transform.GetChild(i + 2).GetChild(0).GetComponent<UnityEngine.UI.RawImage>().color = c_down;
+            prse_display.transform.GetChild(i + 2).GetChild(1).GetComponent<UnityEngine.UI.RawImage>().color = c_up;
             BUTTON_LISTS[i][0].updateInteractable(true);
             BUTTON_LISTS[i][1].updateInteractable(true);
         }
 
-        if (code_sequence_coroutine != null)
+        //place markers
+        Vector3 marker_position = prse_display.transform.GetChild(0).transform.localPosition;
+        prse_display.transform.GetChild(0).transform.localPosition = new Vector3(MARKER_POSITIONS[bottom_marker_index], marker_position.y, marker_position.z);
+        prse_display.transform.GetChild(1).transform.localPosition = new Vector3(MARKER_POSITIONS[top_marker_index], -marker_position.y, marker_position.z);
+
+        //choose first marker
+        if (NetworkManager.Singleton.IsHost == true)
         {
-            StopCoroutine(code_sequence_coroutine);
+            if (Random.Range(0,2) == 0)
+            {
+                transmitMarkerChangeRPC(top_marker_index, true);
+            }
+            else
+            {
+                transmitMarkerChangeRPC(bottom_marker_index, false);
+            }
         }
-        code_sequence_coroutine = StartCoroutine(cyclingCodeDisplay());
     }
 
     [Rpc(SendTo.Everyone)]
-    private void codeInputRPC(int switch_config, int new_stage)
+    private void transmitMarkerChangeRPC(int new_marker_index, bool new_marker_direction)
     {
-        stage = new_stage;
-
-        if (code_input_coroutine != null)
+        if (marker_move_coroutine != null)
         {
-            StopCoroutine(code_input_coroutine);
+            StopCoroutine(marker_move_coroutine);
+            marker_move_coroutine = null;
+        }
+        if (marker_blink_coroutine != null)
+        {
+            StopCoroutine(marker_blink_coroutine);
+            marker_blink_coroutine = null;
         }
 
-        code_input_coroutine = StartCoroutine(codeInput(switch_config));
+        //update designated marker
+        GameObject designated_marker = prse_display.transform.GetChild(0).gameObject;
+        if (new_marker_direction == true)
+        {
+            designated_marker = prse_display.transform.GetChild(1).gameObject;
+        }
+
+        //update marker position and blinking
+        current_marker_slot = new_marker_index;
+        current_marker_direction = new_marker_direction;
+        marker_blink_coroutine = StartCoroutine(markerBlinkLoop(designated_marker));
+        marker_move_coroutine = StartCoroutine(markerMove(designated_marker, MARKER_POSITIONS[current_marker_slot]));
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void transmitSwitchInputRPC(int switch_index, bool up)
+    {
+        if (switch_input_coroutine != null)
+        {
+            StopCoroutine(switch_input_coroutine);
+        }
+
+        switch_input_coroutine = StartCoroutine(switchInput(switch_index, up));
     }
 
     //called by host when mini-game completed

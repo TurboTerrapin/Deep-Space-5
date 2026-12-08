@@ -2,7 +2,7 @@
     BWShieldGenerator.cs
     - Used to control one of the four shield generators
     Contributor(s): Jake Schott
-    Last Updated: 8/23/2026
+    Last Updated: 12/6/2026
 */
 
 using System.Collections;
@@ -12,7 +12,7 @@ using UnityEngine;
 public class BWShieldGenerator : NetworkBehaviour, IDamageable, IPhaserTargetable, ITorpedoTargetable
 {
     private static float GENERATOR_ROTATION_SPEED = 75.0f;
-    private static float STARTING_HEALTH = 125.0f;
+    private static float STARTING_HEALTH = 60.0f;
 
     public BlackAndWhite black_and_white;
 
@@ -89,7 +89,7 @@ public class BWShieldGenerator : NetworkBehaviour, IDamageable, IPhaserTargetabl
             {
                 GetComponent<NetworkObject>().Despawn(true);
             }
-            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 5.0f, true, ReferenceAssistor.COLOR_OPTIONS[0]);
+            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, 5.0f, 0.0f, ReferenceAssistor.COLOR_OPTIONS[0]);
             Destroy(this);
             return;
         }

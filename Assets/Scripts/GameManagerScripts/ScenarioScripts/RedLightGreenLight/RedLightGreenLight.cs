@@ -157,10 +157,12 @@ public class RedLightGreenLight : NetworkBehaviour, IScenario, IUniversalCommuni
             return;
         }
 
+        //spawn collectible clusters
+        List<OffLimitsSpawnLocation> offLimitsLocations = SpawnLocationHelper.spawnCollectibleClusters(2, new Vector2(0.0f, 2500.0f), 1000.0f, 600.0f);
+
         //asteroid field
-        List<OffLimitsSpawnLocation> offLimitsLocations = new List<OffLimitsSpawnLocation>();
         offLimitsLocations.Add(new OffLimitsSpawnLocation(Vector3.zero, 650.0f));
-        List<Vector3> spawnLocations = scenarioManager.generateSpawnLocations(50.0f, 100, offLimitsLocations);
+        List<Vector3> spawnLocations = SpawnLocationHelper.generateSpawnLocations(50.0f, 100, offLimitsLocations);
         GetComponent<AsteroidField>().spawnField(spawnLocations);
 
         visualSpectacle.Activate();

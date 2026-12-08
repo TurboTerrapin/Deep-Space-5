@@ -3,9 +3,9 @@
     - Handles inputs for ship beacon
     - Turns dial, changes screen
     - Handles flashing of circle
-    - Illuminates collectible item in space when ship beacon is active
+    - Flashes collectible items in space when ship beacon is active
     Contributor(s): Jake Schott
-    Last Updated: 8/25/2026
+    Last Updated: 12/1/2026
 */
 
 using System.Collections;
@@ -17,11 +17,12 @@ public class ShipBeacon : NetworkBehaviour, IControllable, IPowerable, IIKTarget
 {
     //CLASS CONSTANTS
     private static float SWITCH_TIME = 1.0f;
-    private static float FLASH_TIME = 1.0f;
+    private static float BEACON_FLASH_TIME = 1.0f;
+    private static float COLLECTIBLE_FLASH_TIME = 0.25f;
     private static float MAX_POWER_CONSUMPTION = 0.2f; //equates to 2 circles
 
     private string CONTROL_NAME = "SHIP BEACON";
-    private static string INFO_MESSAGE = "Enables/disables transponder used for ship identification by foreign vessels. Also illuminates collectible items.";
+    private static string INFO_MESSAGE = "Enables/disables transponder used for ship identification by foreign vessels. Also triggers light flash for collectible items.";
     private List<string> CONTROL_DESCS = new List<string> { "ENABLE", "DISABLE" };
     private List<int> CONTROL_INDEXES = new List<int>() { 6 };
     private List<Button> BUTTONS = new List<Button>();
@@ -34,6 +35,7 @@ public class ShipBeacon : NetworkBehaviour, IControllable, IPowerable, IIKTarget
     private bool beacon_enabled = false;
     private Coroutine beacon_switch_coroutine = null;
     private Coroutine beacon_flash_coroutine = null;
+    private Coroutine collectible_flash_coroutine = null;
 
     private static HUDInfo hud_info = null;
 
@@ -117,72 +119,84 @@ public class ShipBeacon : NetworkBehaviour, IControllable, IPowerable, IIKTarget
         else
         {
             ship_beacon_dial.transform.GetChild(0).GetComponent<Renderer>().material = ReferenceAssistor.Instance.unlit_neon;
-            displayCollectiblesLightChange(0.0f);
+            displayCollectiblesLightChange(true);
         }
 
-        //update screen
+        //update screen and collectible flashing
         if (beacon_flash_coroutine != null)
         {
             StopCoroutine(beacon_flash_coroutine);
         }
+        if (collectible_flash_coroutine != null)
+        {
+            StopCoroutine(collectible_flash_coroutine);
+        }
         beacon_flash_coroutine = null;
+        collectible_flash_coroutine = null;
         ship_beacon_display.transform.GetChild(0).gameObject.SetActive(beacon_enabled);
         if (beacon_enabled == true)
         {
             ship_beacon_display.transform.GetChild(1).GetComponent<UnityEngine.UI.RawImage>().color = new Color(0.0f, 0.84f, 1.0f, 1.0f);
             beacon_flash_coroutine = StartCoroutine(beaconFlasher());
+            collectible_flash_coroutine = StartCoroutine(collectibleFlasher());
         }
         else
         {
+            displayCollectiblesLightChange(true);
             ship_beacon_display.transform.GetChild(1).GetComponent<UnityEngine.UI.RawImage>().color = new Color(0.0f, 0.84f, 1.0f, 0.2f);
         }
     }
 
-    private void displayCollectiblesLightChange(float intensity)
+    private void displayCollectiblesLightChange(bool illuminated)
     {
-        if (ReferenceAssistor.Instance.world_root == null)
+        if (ReferenceAssistor.Instance.world_root != null)
         {
-            return;
-        }
-
-        //update items in space
-        foreach (Transform t in ReferenceAssistor.Instance.world_root.transform)
-        {
-            CollectibleItem ci = t.GetComponent<CollectibleItem>();
-            if (ci != null && ci.getItemCategory() < 2)
+            //update items in space
+            foreach (Transform t in ReferenceAssistor.Instance.world_root.transform)
             {
-                ci.setIlluminationIntensity(intensity);
+                CollectibleItem ci = t.GetComponent<CollectibleItem>();
+                if (ci != null && ci.getItemCategory() < 2)
+                {
+                    ci.setIlluminated(illuminated);
+                }
             }
+        }
+    }
+
+    IEnumerator collectibleFlasher()
+    {
+        while (true)
+        {
+            displayCollectiblesLightChange(false);
+            yield return new WaitForSeconds(COLLECTIBLE_FLASH_TIME);
+
+            displayCollectiblesLightChange(true);
+            yield return new WaitForSeconds(COLLECTIBLE_FLASH_TIME);
         }
     }
 
     //infinite loop that runs when the beacon is active
     IEnumerator beaconFlasher()
     {
-        float elapsed_time = 0.0f;
-
         ship_beacon_display.transform.GetChild(1).gameObject.SetActive(true);
         GameObject flashing_beacon = ship_beacon_display.transform.GetChild(0).gameObject;
         GameObject cover_up = flashing_beacon.transform.GetChild(0).gameObject;
         flashing_beacon.SetActive(true);
         while (true)
         {
-            float anim_time = FLASH_TIME;
+            float anim_time = BEACON_FLASH_TIME;
             while (anim_time > 0.0f)
             {
                 float dt = Mathf.Min(Time.deltaTime, 1.0f / 30.0f);
                 anim_time = Mathf.Max(0.0f, anim_time - dt);
 
-                float percent_to_full = 1.0f - (anim_time / FLASH_TIME);
+                float percent_to_full = 1.0f - (anim_time / BEACON_FLASH_TIME);
                 float dot_size = Mathf.Lerp(0.002f, 0.015f, percent_to_full);
 
                 flashing_beacon.GetComponent<RectTransform>().sizeDelta = new Vector2(dot_size, dot_size);
                 cover_up.GetComponent<RectTransform>().sizeDelta = new Vector2(dot_size - (0.012f * (1.0f - percent_to_full)), dot_size - (0.012f * (1.0f - percent_to_full)));
 
-                flashing_beacon.GetComponent<UnityEngine.UI.RawImage>().color = new Color(0.0f, 0.84f, 1.0f, anim_time / FLASH_TIME);
-
-                elapsed_time += dt;
-                displayCollectiblesLightChange(Mathf.PingPong(elapsed_time, 1.0f));
+                flashing_beacon.GetComponent<UnityEngine.UI.RawImage>().color = new Color(0.0f, 0.84f, 1.0f, anim_time / BEACON_FLASH_TIME);
 
                 yield return null;
             }
@@ -296,11 +310,6 @@ public class ShipBeacon : NetworkBehaviour, IControllable, IPowerable, IIKTarget
         onBeaconChange();
         hud_info.setPowerConsumption(0.0f);
 
-        if (beacon_flash_coroutine != null)
-        {
-            StopCoroutine(beacon_flash_coroutine);
-            beacon_flash_coroutine = null;
-        }
         if (beacon_switch_coroutine != null)
         {
             StopCoroutine(beacon_switch_coroutine);

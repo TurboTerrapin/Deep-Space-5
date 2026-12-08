@@ -213,6 +213,7 @@ public class PowerRegulator : NetworkBehaviour
 
         power_regulation_components[module_index].resetToDefault();
 
+        ReferenceAssistor.Instance.stat_tracker.incrementStat("ModulesFixed");
         restartPowerBarUpdater();
         updatePowerStatus(getPowerStatusState());
 

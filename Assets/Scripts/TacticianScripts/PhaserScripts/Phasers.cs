@@ -270,7 +270,14 @@ public class Phasers : NetworkBehaviour
             beamEnd = hit.point;
             if (hit.collider.gameObject != phaserTargetObjects[phaserCategory + phaserIndex])
             {
-                phaserTargetObjects[phaserCategory + phaserIndex] = null;
+                if (hit.collider.GetComponent<IDamageable>() != null)
+                {
+                    phaserTargetObjects[phaserCategory + phaserIndex] = hit.collider.gameObject;
+                }
+                else
+                {
+                    phaserTargetObjects[phaserCategory + phaserIndex] = null;
+                }
             }
         }
 

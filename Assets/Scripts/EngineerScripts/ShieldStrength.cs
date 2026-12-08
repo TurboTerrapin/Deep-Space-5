@@ -417,6 +417,7 @@ public class ShieldStrength : NetworkBehaviour, IControllable, IPowerable, IIKTa
         BUTTON_LISTS[index][0].updateInteractable(shield_strength_adjustment_coroutines[index] == null && shield_strengths[index] > 0);
         BUTTON_LISTS[index][1].updateInteractable(shield_strength_adjustment_coroutines[index] == null && shield_strengths[index] < 5 && ship_inventory.getItemQuantity(0, 2) > 0);
         ReferenceAssistor.Instance.power_manager.controlPowerChange(2, this.GetType().Name, getPowerConsumption());
+        ReferenceAssistor.Instance.stat_tracker.incrementStat("BatteriesUsed");
     }
 
     [Rpc(SendTo.Everyone)]

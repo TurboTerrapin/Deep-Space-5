@@ -13,7 +13,6 @@ using UnityEngine;
 public class Explosion : MonoBehaviour
 {
     //CLASS CONSTANTS
-    private static float MAX_EXPLOSION_DAMAGE = 10.0f;
     private static float EXPLOSION_SPHERE_FACTOR = 7.5f;
     private Vector2[] RESIZE_FACTORS = new Vector2[]
     {
@@ -44,7 +43,7 @@ public class Explosion : MonoBehaviour
     public List<AudioClip> sound_options;
 
     private float size = 1.0f;
-    private bool deals_damage = true;
+    private float damage = 0.0f;
     private Color primary_color = ReferenceAssistor.COLOR_OPTIONS[2];
     private Color secondary_color = ReferenceAssistor.COLOR_OPTIONS[2];
 
@@ -57,25 +56,25 @@ public class Explosion : MonoBehaviour
     }
 
     //explodes on default size (1) and default color (orange)
-    public void explode(bool visual_only)
+    public void explode(float explosion_damage)
     {
-        deals_damage = !visual_only;
+        damage = explosion_damage;
         beginAnimation();
     }
 
-    //explodes on default size (1) and default color (orange)
-    public void explode(float explosion_size, bool visual_only)
+    //explodes on size and default color (orange)
+    public void explode(float explosion_size, float explosion_damage)
     {
         size = Mathf.Max(1.0f, explosion_size);
-        deals_damage = !visual_only;
+        damage = explosion_damage;
         beginAnimation();
     }
 
     //explodes on size and color
-    public void explode(float explosion_size, bool visual_only, Color explosion_color)
+    public void explode(float explosion_size, float explosion_damage, Color explosion_color)
     {
         size = Mathf.Max(1.0f, explosion_size);
-        deals_damage = !visual_only;
+        damage = explosion_damage;
         primary_color = explosion_color;
         secondary_color = explosion_color;
 
@@ -83,10 +82,10 @@ public class Explosion : MonoBehaviour
     }
 
     //explodes on size, primary color, and secondary color
-    public void explode(float explosion_size, bool visual_only, Color base_color, Color accent_color)
+    public void explode(float explosion_size, float explosion_damage, Color base_color, Color accent_color)
     {
         size = Mathf.Max(1.0f, explosion_size);
-        deals_damage = !visual_only;
+        damage = explosion_damage;
         primary_color = base_color;
         secondary_color = accent_color;
 
@@ -116,7 +115,7 @@ public class Explosion : MonoBehaviour
     private void beginAnimation()
     {
         //damage nearby items (including ship)
-        if (NetworkManager.Singleton.IsHost == true && deals_damage == true && GetComponent<NetworkObject>() != null)
+        if (NetworkManager.Singleton.IsHost == true && damage > 0.0f && GetComponent<NetworkObject>() != null)
         {
             Collider[] explosion_targets = Physics.OverlapSphere(transform.position, size * EXPLOSION_SPHERE_FACTOR, LayerMask.GetMask("CollisionObjects", "ShipColliders"));
             foreach (Collider et in explosion_targets)
@@ -128,7 +127,8 @@ public class Explosion : MonoBehaviour
                     {
                         if (damage_target != null)
                         {
-                            damage_target.damage(MAX_EXPLOSION_DAMAGE * (1.0f - (Vector3.Distance(transform.position, et.ClosestPoint(transform.position)) / (size * EXPLOSION_SPHERE_FACTOR))), IDamageable.DamageType.Explosive);
+                            float inflicted_damage = damage * (1.0f - (Vector3.Distance(transform.position, et.ClosestPoint(transform.position)) / (size * EXPLOSION_SPHERE_FACTOR)));
+                            damage_target.damage(damage, IDamageable.DamageType.Explosive);
                         }
                     }
                 }

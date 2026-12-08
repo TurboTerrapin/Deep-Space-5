@@ -4,7 +4,7 @@
     - Updates inventory display in engineer position
     - Only the host accepts add/remove/set item queries and passes on to other clients
     Contributor(s): Jake Schott
-    Last Updated: 3/13/2026
+    Last Updated: 11/30/2026
 */
 
 using System.Collections.Generic;
@@ -15,12 +15,12 @@ using UnityEngine;
 public class ShipInventory : NetworkBehaviour, IPowerable
 {
     //CLASS CONSTANTS
-    public static List<string> ITEM_NAMES = new List<string>() { "Probe", "Escape Pod", "Shield Battery", "Cargo Container" };
+    public static List<string> ITEM_NAMES = new List<string>() { "Probe", "Escape Pod", "Shield Battery", "Burst Container" };
     private static List<int> ITEM_IDS = new List<int>() { 102824, 104308, 102110, 102822 };
     private static List<int> ITEM_WEIGHTS = new List<int>() { 1200, 3500, 500, 5000 };
     private static List<Vector2> ITEM_SIZES = new List<Vector2>() { new Vector2(3.6f, 3.6f), new Vector2(4.2f, 4.8f), new Vector2(3.3f, 4.1f), new Vector2(4.5f, 4.5f) };
 
-    public static List<string> TORPEDO_NAMES = new List<string>() { "Photon", "Proton", "Ion", "Quantum", "Superluminal", "Chroniton" };
+    public static List<string> TORPEDO_NAMES = new List<string>() { "Photon", "Proton", "Ion", "Quantum", "Antimatter", "Chroniton" };
     private static List<int> TORPEDO_IDS = new List<int>() { 302025, 302022, 302001, 301995, 301997, 382000 };
     private static List<int> TORPEDO_WEIGHTS = new List<int>() { 5000, 3350, 6000, 1100, 500, 8900 };
     private static List<Vector2> TORPEDO_SIZES = new List<Vector2>() { new Vector2(2.1f, 3.5f), new Vector2(2.1f, 3.5f), new Vector2(2.1f, 3.5f), new Vector2(2.1f, 3.5f), new Vector2(2.1f, 3.5f), new Vector2(2.5f, 4.1f) };
@@ -31,17 +31,18 @@ public class ShipInventory : NetworkBehaviour, IPowerable
         new int[]{ 3, 2, 2, 1, 5 }, //probe
         new int[]{ 4, 3, 2, 1, 5 }, //ecape pod
         new int[]{ 12, 10, 8, 4, 20 }, //shield battery
-        new int[]{ 4, 3, 2, 1, 5 }, //cargo container
+        new int[]{ 4, 3, 2, 1, 5 }, //burst container
         new int[]{ 8, 6, 4, 2, 10 }, //photon
         new int[]{ 4, 3, 2, 1, 10 }, //proton
         new int[]{ 2, 2, 1, 1, 10 }, //ion
         new int[]{ 2, 1, 0, 0, 10 }, //quantum
-        new int[]{ 2, 1, 0, 0, 10 }, //superluminal
+        new int[]{ 2, 1, 0, 0, 10 }, //antimatter
         new int[]{ 1, 0, 0, 0, 10 }, //chroniton
     };
 
     public GameObject inventory_display;
 
+    private SublightBurst sublight_burst;
     private ProbeController probe_controller;
     private CargoEject cargo_eject;
     private ShieldStrength shield_strength;
@@ -49,9 +50,9 @@ public class ShipInventory : NetworkBehaviour, IPowerable
     private GameObject item_count_indicators;
     private GameObject torpedo_count_indicators;
 
-    //actual # of items in inventory (Probe, Escape Pod, Shield Battery, Cargo Container)
+    //actual # of items in inventory (Probe, Escape Pod, Shield Battery, Burst Container)
     private List<int> item_quantities = new List<int>() { 0, 0, 0, 0 };
-    //actual # of torpedoes in inventory (Photon, Ion, Proton, Quantum, Superluminal, Chroniton)
+    //actual # of torpedoes in inventory (Photon, Ion, Proton, Quantum, Antimatter, Chroniton)
     private List<int> torpedo_quantities = new List<int>() { 0, 0, 0, 0, 0, 0 };
 
     private List<string> used_serial_nums = new List<string>();
@@ -62,6 +63,7 @@ public class ShipInventory : NetworkBehaviour, IPowerable
     {
         item_count_indicators = inventory_display.transform.GetChild(1).gameObject;
         torpedo_count_indicators = inventory_display.transform.GetChild(2).gameObject;
+        sublight_burst = ReferenceAssistor.Instance.module_handlers[0].GetComponent<SublightBurst>();
         probe_controller = ReferenceAssistor.Instance.module_handlers[1].GetComponent<ProbeController>();
         cargo_eject = ReferenceAssistor.Instance.module_handlers[2].GetComponent<CargoEject>();
         shield_strength = ReferenceAssistor.Instance.module_handlers[2].GetComponent<ShieldStrength>();
@@ -305,6 +307,7 @@ public class ShipInventory : NetworkBehaviour, IPowerable
         cargo_eject.onInventoryChange();
         shield_strength.onInventoryChange(item_quantities[2]);
         torpedo_loader.onInventoryChange();
+        sublight_burst.onInventoryChange(item_quantities[3]);
     }
 
     private void addItemHelper(int item_category, int item_index, string serial_num)

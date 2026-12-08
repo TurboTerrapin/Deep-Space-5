@@ -4,38 +4,38 @@
     - Used for items that can be collected once pulled in by the tractor beam
     - Handles illuminating/hiding objects (activated/deactivated by ShipBeacon in captain position)
     Contributor(s): Jake Schott
-    Last Updated: 3/22/2026
-*/ 
+    Last Updated: 12/6/2026
+*/
 
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
 public class CollectibleItem : MonoBehaviour, ITractorBeamable, IDamageable
 {
     //CLASS CONSTANTS
-    private static float BRIGHTNESS_FACTOR = 5.0f; //5 times brighter when ship beacon enabled
-
-    public Material pure_black;
-    public GameObject lit_mesh;
-    public GameObject lights;
+    private static RenderingLayerMask illuminated_layer = (1 << 0) | (1 << 1);
 
     [SerializeField]
     private int item_category; //0 = normal items, 1 = torpedoes
     [SerializeField]
     private int item_index; //index according to ShipInventory
     [SerializeField]
-    private bool is_illuminated = false; //whether it is illuminated in space or not
-    [SerializeField]
     private float item_health = 5.0f;
     [SerializeField]
     private Color explosion_color;
     [SerializeField]
     private float explosion_size;
+    [SerializeField]
+    private float explosion_damage;
 
-    private Material starting_material;
-    private float[] starting_light_intensities;
-    private string serial_num; //unique identifier
-    private bool is_probe = false;
+    private MeshRenderer collectible_mesh_renderer;
+
+    private string serial_number; //unique identifier
+    private bool is_active_probe = false;
+    private ValuablePointMapMarker valuable_point_map_marker;
+    private Dictionary<int, Material> emissive_material_tracker = new Dictionary<int, Material>();
+    private Material[] collectible_materials_list;
 
     private void Start()
     {
@@ -45,27 +45,31 @@ public class CollectibleItem : MonoBehaviour, ITractorBeamable, IDamageable
             Component.Destroy(transform.GetComponent<Collider>());
         }
 
-        if (lit_mesh != null)
+        collectible_mesh_renderer = GetComponent<MeshRenderer>();
+        is_active_probe = (transform.GetComponent<Probe>() != null);
+        collectible_materials_list = GetComponent<MeshRenderer>().materials;
+        for (int i = 0; i < collectible_materials_list.Length; i++)
         {
-            starting_material = lit_mesh.GetComponent<Renderer>().material;
-        }
-
-        if (lights != null)
-        {
-            starting_light_intensities = new float[lights.transform.childCount];
-            for (int i = 0; i < lights.transform.childCount; i++)
+            if (collectible_materials_list[i].GetColor("_EmissionColor") != Color.black)
             {
-                starting_light_intensities[i] = lights.transform.GetChild(i).GetComponent<Light>().intensity;
+                emissive_material_tracker.Add(i, collectible_materials_list[i]);
             }
         }
+        setIlluminated(true);
+    }
 
-        setIlluminated(is_illuminated);
-        is_probe = (transform.GetComponent<Probe>() != null);
+    private void OnDestroy()
+    {
+        //remove item from corresponding map marker list
+        if (valuable_point_map_marker != null && valuable_point_map_marker.GetComponent<NetworkObject>().IsSpawned == true)
+        {
+            valuable_point_map_marker.removeItem(gameObject);
+        }
     }
 
     public void damage(float damage, IDamageable.DamageType damage_type)
     {
-        if (NetworkManager.Singleton.IsHost == false || is_probe == true || item_health <= 0.0f) //probe damage handled by Probe.cs
+        if (NetworkManager.Singleton == null || NetworkManager.Singleton.IsHost == false || is_active_probe == true || item_health <= 0.0f) //probe damage handled by Probe.cs
         {
             return;
         }
@@ -75,49 +79,49 @@ public class CollectibleItem : MonoBehaviour, ITractorBeamable, IDamageable
         //handle destruction
         if (item_health <= 0.0f)
         {
-            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, explosion_size, false, explosion_color);
+            //explode and destroy
+            ReferenceAssistor.Instance.effects_handler.createExplosion(transform.position, explosion_size, explosion_damage, explosion_color);
             GetComponent<NetworkObject>().Despawn(true);
         }
     }
 
     public void setIlluminated(bool illuminated)
     {
-        if (is_probe == true)
+        if (is_active_probe == true)
         {
             return;
         }
 
-        is_illuminated = illuminated;
-
-        if (lit_mesh != null)
+        if (illuminated == true)
         {
-            if (illuminated == true)
+            collectible_mesh_renderer.renderingLayerMask = illuminated_layer;
+            foreach (KeyValuePair<int, Material> kvp in emissive_material_tracker)
             {
-                lit_mesh.GetComponent<Renderer>().material = starting_material;
-            }
-            else
-            {
-                lit_mesh.GetComponent<Renderer>().material = pure_black;
+                collectible_materials_list[kvp.Key] = kvp.Value;
             }
         }
-
-        if (lights != null)
+        else
         {
-            lights.SetActive(illuminated);
+            collectible_mesh_renderer.renderingLayerMask = RenderingLayerMask.defaultRenderingLayerMask;
+            setEmissiveMeshes(ReferenceAssistor.Instance.pure_black);
         }
+
+        collectible_mesh_renderer.materials = collectible_materials_list;
     }
 
-    public void setIlluminationIntensity(float intensity)
+    public void setEmissiveMeshes(Material to_set_to)
     {
-        if (lights == null)
+        foreach (KeyValuePair<int, Material> kvp in emissive_material_tracker)
         {
-            return;
+            collectible_materials_list[kvp.Key] = to_set_to;
         }
+        collectible_mesh_renderer.materials = collectible_materials_list;
+    }
 
-        for (int i = 0; i < lights.transform.childCount; i++)
-        {
-            lights.transform.GetChild(i).GetComponent<Light>().intensity = Mathf.Lerp(starting_light_intensities[i], starting_light_intensities[i] * BRIGHTNESS_FACTOR, intensity);
-        }
+    public void setValuablePointMapMarker(ValuablePointMapMarker marker)
+    {
+        valuable_point_map_marker = marker;
+        valuable_point_map_marker.addItem(gameObject);
     }
 
     public bool getTractorBeamable()
@@ -147,7 +151,17 @@ public class CollectibleItem : MonoBehaviour, ITractorBeamable, IDamageable
 
     public string getSerialNumber()
     {
-        return serial_num;
+        return serial_number;
+    }
+
+    public float getExplosionSize()
+    {
+        return explosion_size;
+    }
+
+    public float getExplosionDamage()
+    {
+        return explosion_damage;
     }
 
     public void setItemCategory(int category)
@@ -184,8 +198,8 @@ public class CollectibleItem : MonoBehaviour, ITractorBeamable, IDamageable
         item_index = index;
     }
 
-    public void setSerialNumber(string serial)
+    public void setSerialNumber(string serial_num)
     {
-        serial_num = serial;
+        serial_number = serial_num;
     }
 }

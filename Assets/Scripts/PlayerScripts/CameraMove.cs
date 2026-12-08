@@ -1,12 +1,11 @@
 /*
     CameraMove.cs
-    - Handles pausing
     - Handles looking around
     - Handles camera zoom (using RMB or CTRL)
     - Handles camera shaking
     - Handles displaying hints if hints enabled (station functions)
     Contributor(s): John Aylward, Jake Schott
-    Last Updated: 9/30/2026
+    Last Updated: 12/6/2026
 */
 
 using System.Collections;
@@ -17,7 +16,7 @@ using Unity.Netcode;
 public class CameraMove : MonoBehaviour
 {
     //CLASS CONSTANTS
-    private static bool HIDE_HAIR_AND_EYES = true; //Hides character's hair/eyes locally
+    public static bool HIDE_HAIR_AND_EYES = true; //Hides character's hair/eyes locally
     private static bool CAMERA_SHAKE_POSSIBLE = true; //Used for testing
     private static float MAXIMUM_CAMERA_SHAKE = 0.015f;
     private static float ZOOMED_FOV = 40.0f;
@@ -73,13 +72,7 @@ public class CameraMove : MonoBehaviour
         //Hide eyes, hair
         if (HIDE_HAIR_AND_EYES == true)
         {
-            foreach (Transform t in headTransform.parent)
-            {
-                if (t != headTransform)
-                {
-                    t.gameObject.SetActive(false);
-                }
-            }
+            UpdateFacialFeaturesVisibility(false);
         }
     }
 
@@ -127,7 +120,6 @@ public class CameraMove : MonoBehaviour
     public void ReactivateCamera()
     {
         cameraShakeEffects.Clear();
-        FaceWindow();
         myCamera.gameObject.SetActive(true);
 
         if (myCamera != null)
@@ -146,6 +138,17 @@ public class CameraMove : MonoBehaviour
         else
         {
             sittingHorizontalRange = SITTING_CAMERA_HORIZONTAL_RANGES[0];
+        }
+    }
+
+    public void UpdateFacialFeaturesVisibility(bool visibility)
+    {
+        foreach (Transform t in headTransform.parent)
+        {
+            if (t != headTransform)
+            {
+                t.gameObject.SetActive(visibility);
+            }
         }
     }
 
@@ -176,21 +179,21 @@ public class CameraMove : MonoBehaviour
     }
 
     //Faces window if standing
-    private void FaceWindow()
+    public void FaceWindow()
     {
         if (parentRotationLock == true)
         {
             return;
         }
 
-        Transform window = GameObject.Find("WindowLookPoint").transform;
+        GameObject window = GameObject.Find("WindowLookPoint");
         if (window == null)
         {
             return;
         }
 
-        transform.LookAt(window.position);
-        cameraHolder.LookAt(window.position);
+        transform.LookAt(window.transform.position);
+        cameraHolder.LookAt(window.transform.position);
 
         prevPos.x = transform.localRotation.eulerAngles.y % 360.0f;
         prevPos.y = Mathf.Clamp(cameraHolder.localRotation.eulerAngles.x, -90.0f, 90.0f);
@@ -251,19 +254,6 @@ public class CameraMove : MonoBehaviour
     {
         //Reposition camera to offset value (for shaking)
         cameraHolder.transform.GetChild(0).localPosition = cameraOffset;
-
-        //Handle pause/unpause
-        if (Input.GetKeyDown(KeyCode.Escape) && PrimaryScript.Instance.canPause())
-        {
-            if (!PrimaryScript.Instance.isPaused())
-            {
-                PrimaryScript.Instance.pause();
-            }
-            else
-            {
-                PrimaryScript.Instance.unpause();
-            }
-        }
         
         //If not paused
         if (myCamera.gameObject.activeSelf == true && Cursor.lockState == CursorLockMode.Locked && cameraLocked == false)
@@ -329,23 +319,22 @@ public class CameraMove : MonoBehaviour
 
             if (PrimaryScript.Instance.isCaptainMode())
             {
-                animatorHandler.chestlookat = 0;
+                animatorHandler.setChestLookAt(0f);
                 //animatorHandler.chestlookat = -Mathf.Abs(prevPos.x / 180) + 1;
             }
-            else if(PrimaryScript.Instance.currentSeat() == 2)
+            else if (PrimaryScript.Instance.currentSeat() == 2)
             {
-                animatorHandler.chestlookat = chestIKLookAtCurveEngineer.Evaluate(prevPos.x / 120);
+                animatorHandler.setChestLookAt(chestIKLookAtCurveEngineer.Evaluate(prevPos.x / 120));
                 //animatorHandler.chestlookat = -Mathf.Abs(prevPos.x / 180) + 1;
             }
             else
             {
                 //animatorHandler.chestlookat = Mathf.Abs(prevPos.x / 180);
-
                 //Debug.Log(prevPos.x + " and " + (prevPos.x / 120) + " and " + chestIKLookAtCurve.Evaluate(prevPos.x / 120));
-                animatorHandler.chestlookat = chestIKLookAtCurve.Evaluate(prevPos.x / 120);
+                animatorHandler.setChestLookAt(chestIKLookAtCurve.Evaluate(prevPos.x / 120));
             }
 
-            animatorHandler.chestlookat *= (prevPos.y + 10) / 100;
+            animatorHandler.multiplyChestLookAtBy((prevPos.y + 10f) / 100f);
         }
 
         cameraHolder.position = headTransform.position;

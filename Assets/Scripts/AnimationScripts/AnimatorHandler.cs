@@ -3,7 +3,7 @@
     - Handles IK positioning
     - Handles animation events (sitting down, getting up)
     Contributor(s): John Aylward
-    Last Updated: 11/26/2025
+    Last Updated: 12/6/2026
 */
 
 using System.Collections;
@@ -14,11 +14,18 @@ using UnityEngine.SceneManagement;
 [RequireComponent(typeof(Animator))]
 public class AnimatorHandler : NetworkBehaviour
 {
+    //CLASS CONSTANTS
+    private static Vector3[] NOT_CAPTAIN_HAND_POSITIONS = new Vector3[] { new Vector3(0.35f, 0.12f, 0.05f), new Vector3(-0.35f, 0.12f, 0.05f) }; // 0 index is right, 1 index is left
+    private static Vector3[] CAPTAIN_HAND_POSITIONS = new Vector3[] { new Vector3(0.35f, -0.1f, -1f), new Vector3(-0.35f, -0.1f, -1f) }; // 0 index is right, 1 index is left
+    private static Quaternion DEFAULT_HAND_ROTATION = Quaternion.Euler(-20f, 0f, 0f);
+    private const float DEFAULT_LERP_SPEED = 5f;
+    private const float POSITIONAL_UPDATE_SPEED = 0.1f;
+    private const float ROTATIONAL_UPDATE_SPEED = 35f;
+
     [SerializeField]
     private Animator myAnimator = null;
 
-
-    public enum HandInteractionType {Grasp, Pinch, Press, SidePinch}
+    public enum HandInteractionType { Grasp, Pinch, Press, SidePinch, None };
 
     [SerializeField]
     private bool ikActive = true;
@@ -35,102 +42,113 @@ public class AnimatorHandler : NetworkBehaviour
     [SerializeField]
     private Transform lookObj = null;
 
+    private Vector3[] rightHandPosCurrentAndGoal = new Vector3[2]; // 0 index is current local position, 1 index is goal local position
+    private Vector3[] leftHandPosCurrentAndGoal = new Vector3[2]; // 0 index is current local position, 1 index is goal local position
+    private Quaternion[] rightHandRotCurrentAndGoal = new Quaternion[2]; // 0 index is current world rotation, 1 index is goal world rotation
+    private Quaternion[] leftHandRotCurrentAndGoal = new Quaternion[2]; // 0 index is current world rotation, 1 index is goal world rotation
     private bool shouldAnimLerp = true;
-
     private float lerpSpeed = 5f;
-    private const float CONST_LERP_SPEED = 5f;
-
-
+    private float totalLookAt = 1f;
+    private float headLookAt = 1f;
+    private float chestLookAt = 0.4f;
 
     void Start()
     {
         myAnimator = GetComponent<Animator>();
     }
 
-     
-
     public bool getIKActiveRightArm()
     {
         return ikRightArm;
     }
 
-
     public void setIKActive(bool value)
     {
         ikActive = value;
         if (!IsClient) return;
-        setIKActiveRPC(value);
+        if (ikActive == true)
+        {
+            if (myAnimator.GetBool("IsCaptain"))
+            {
+                rightHandPosCurrentAndGoal[0] = CAPTAIN_HAND_POSITIONS[0];
+                leftHandPosCurrentAndGoal[0] = CAPTAIN_HAND_POSITIONS[1];
+            }
+            else
+            {
+                rightHandPosCurrentAndGoal[0] = NOT_CAPTAIN_HAND_POSITIONS[0];
+                leftHandPosCurrentAndGoal[0] = NOT_CAPTAIN_HAND_POSITIONS[1];
+            }
+        }
+        //setIKActiveRPC(value);
     }
 
     public void setIKHead(bool value)
     {
         ikHead = value;
         if (!IsClient) return;
-        setIKHeadRPC(value);
+        //setIKHeadRPC(value);
     }
 
     public void setIKRightArm(bool value)
     {
         ikRightArm = value;
         if (!IsClient) return;
-        setIKRightArmRPC(value);
+        //setIKRightArmRPC(value);
     }
 
     public void setIKLeftArm(bool value)
     {
         ikLeftArm = value;
         if (!IsClient) return;
-        setIKLeftArmRPC(value);
+        //setIKLeftArmRPC(value);
     }
 
-    public void setRightArmIKPosition(Vector3 pos)
+    public void setRightArmIKTransform(Transform tr, Vector3 rightHandAdjustment)
     {
-        rightHandObj.position = pos;
-        //setIKRightArmPositionRPC(pos);
+        if (tr != null)
+        {
+            rightHandPosCurrentAndGoal[1] = transform.parent.InverseTransformPoint(tr.position + (transform.parent.rotation * rightHandAdjustment));
+            rightHandRotCurrentAndGoal[1] = tr.rotation;
+        }
+        else
+        {
+            if (myAnimator.GetBool("IsCaptain"))
+            {
+                rightHandPosCurrentAndGoal[1] = CAPTAIN_HAND_POSITIONS[0];
+            }
+            else
+            {
+                rightHandPosCurrentAndGoal[1] = NOT_CAPTAIN_HAND_POSITIONS[0];
+            }
+            rightHandRotCurrentAndGoal[1] = transform.parent.rotation * DEFAULT_HAND_ROTATION;
+        }
     }
-    public void setRightArmIKRotation(Quaternion rot)
-    {
-        rightHandObj.rotation = rot;
-    }
-    public void setRightArmIKTransform(Transform tr)
-    {
-        rightHandObj.position = tr.position;
-        rightHandObj.rotation = tr.rotation;
-        //setIKRightArmPositionRPC(tr.position);
-    }
+
     public void flipRightArmIKRotation(bool flip)
     {
         if (!flip) return;
-
-        rightHandObj.rotation *= Quaternion.AngleAxis(180, Vector3.forward);
+        rightHandRotCurrentAndGoal[1] = rightHandRotCurrentAndGoal[1] * Quaternion.AngleAxis(180f, Vector3.forward);
     }
-    Vector3 rArmAdjustment = Vector3.zero;
-    //Use this when the animation is a pinch or press that can use either hand
-    public void adjustRightArmIKPosition(Vector3 adjustment)
-    {
-        //rightHandObj.localPosition += adjustment;
-        rArmAdjustment = adjustment;
-    }
-    public void setLeftArmIKPosition(Vector3 pos)
-    {
-        leftHandObj.position = pos;
-        //setIKLeftArmPositionRPC(pos);
-    }
-
-    public void setLeftArmIKRotation(Quaternion rot)
-    {
-        leftHandObj.rotation = rot;
-    }
+    
     public void setLeftArmIKTransform(Transform tr)
     {
-        leftHandObj.position = tr.position;
-        leftHandObj.rotation = tr.rotation;
-        //setIKLeftArmPositionRPC(tr.position);
-    }
-
-    public void setHeadIKPosition(Vector3 pos)
-    {
-        lookObj.position = pos;
+        if (tr != null)
+        {
+            leftHandPosCurrentAndGoal[1] = transform.parent.InverseTransformPoint(tr.position);
+            leftHandRotCurrentAndGoal[1] = tr.rotation;
+        }
+        else
+        {
+            if (myAnimator.GetBool("IsCaptain"))
+            {
+                leftHandPosCurrentAndGoal[1] = CAPTAIN_HAND_POSITIONS[1];
+            }
+            else
+            {
+                leftHandPosCurrentAndGoal[1] = NOT_CAPTAIN_HAND_POSITIONS[1];
+            }
+            leftHandRotCurrentAndGoal[1] = transform.parent.rotation * DEFAULT_HAND_ROTATION;
+        }
     }
 
     public void setHandInteractionType(HandInteractionType handInteractionType)
@@ -138,11 +156,11 @@ public class AnimatorHandler : NetworkBehaviour
         myAnimator.SetInteger("HandInteractionType", (int)handInteractionType);
     }
 
-
     public void setAnimatorLayerWeight(int layer, float weight)
     {
         myAnimator.SetLayerWeight(layer, weight);
     }
+
     public void setAnimatorLayerWeight(string layerName, float weight)
     {
         myAnimator.SetLayerWeight(myAnimator.GetLayerIndex(layerName), weight);
@@ -151,18 +169,19 @@ public class AnimatorHandler : NetworkBehaviour
     public void setLerpSpeed(float speed)
     {
         lerpSpeed = speed;
-        if(lerpSpeed == -1)
+        if (lerpSpeed < 0)
         {
             shouldAnimLerp = false;
         }
         else
         {
-            shouldAnimLerp= true;
+            shouldAnimLerp = true;
         }
     }
+
     public void resetLerpSpeed()
     {
-        lerpSpeed = CONST_LERP_SPEED;
+        lerpSpeed = DEFAULT_LERP_SPEED;
         shouldAnimLerp = true;
     }
 
@@ -174,15 +193,7 @@ public class AnimatorHandler : NetworkBehaviour
         }
     }
 
-    public void setCharacterRotationUp(float rot)
-    {
-        //transform.parent.localRotation *= Quaternion.AngleAxis(rot, transform.up);
-        transform.localRotation *= Quaternion.AngleAxis(rot, transform.up);
-        //transform.localRotation = Quaternion.Euler(0, rot, 0);
-        Debug.Log("Tried Rotation of object " + transform.name);
-    }
-
-    //called on last frame of get up animations
+    // Called on last frame of get up animations
     public void onGetUpAnimationEnd()
     {
         if (SceneManager.GetActiveScene().name.CompareTo("IntroSequence") == 0 || transform.parent.GetComponent<NetworkObject>().IsOwner == true)
@@ -205,14 +216,14 @@ public class AnimatorHandler : NetworkBehaviour
 
     IEnumerator playerReadjustment()
     {
-        Vector3 this_pos = transform.localPosition;
+        Vector3 thisPos = transform.localPosition;
 
-        float anim_time = 0.15f;
-        while (anim_time > 0.0f)
+        float animTime = 0.15f;
+        while (animTime > 0.0f)
         {
-            anim_time = Mathf.Max(0.0f, anim_time - Time.deltaTime);
+            animTime = Mathf.Max(0.0f, animTime - Time.deltaTime);
 
-            transform.localPosition = Vector3.Lerp(Vector3.zero, this_pos, anim_time / 0.1f);
+            transform.localPosition = Vector3.Lerp(Vector3.zero, thisPos, animTime / 0.1f);
             
             yield return null;
         }
@@ -222,52 +233,38 @@ public class AnimatorHandler : NetworkBehaviour
         PrimaryScript.Instance.onGetUpAnimationCompleted();
     }
 
-    public float totallookat = 1;
-    public float headlookat = 1;
-    public float chestlookat = 0.4f;
-
     public void setTotalLookAt(float value)
     {
-        totallookat = value;
+        totalLookAt = value;
     }
+
     public void setHeadLookAt(float value)
     {
-        headlookat = value;
+        headLookAt = value;
     }
+
     public void setChestLookAt(float value)
     {
-        chestlookat = value;
+        chestLookAt = value;
     }
-    
 
-    private Vector3 currentR;
-    private Vector3 currentL;
-    private Quaternion currentRotationR;
-    private Quaternion currentRotationL;
-    //a callback for calculating IK
-
-    [SerializeField]
-    private Transform rightArmAdjusted = null;
-
-
-    void OnAnimatorIK()
+    public void multiplyChestLookAtBy(float value)
     {
-        if (!myAnimator) return;
+        chestLookAt *= value;
+    }
 
-        //if the IK is active, set the position and rotation directly to the goal.
-        if (!ikActive) return;
+    // A callback for calculating IK
+    private void OnAnimatorIK()
+    {
+        if (!myAnimator || !ikActive) return;
 
         if (ikHead)
         {
             // Set the look target position, if one has been assigned
             if (lookObj != null)
             {
-
-                Mathf.Clamp(chestlookat, 0f, .5f);
-
-
-                myAnimator.SetLookAtWeight(totallookat, chestlookat, headlookat);
-                //myAnimator.SetLookAtWeight(1);
+                Mathf.Clamp(chestLookAt, 0f, 0.5f);
+                myAnimator.SetLookAtWeight(totalLookAt, chestLookAt, headLookAt);
                 myAnimator.SetLookAtPosition(lookObj.position);
             }
         }
@@ -276,91 +273,55 @@ public class AnimatorHandler : NetworkBehaviour
             myAnimator.SetLookAtWeight(0);
         }
 
-        if (ikRightArm)
+        float moveSpeed = lerpSpeed;
+        if (!shouldAnimLerp)
+        {
+            moveSpeed = float.MaxValue;
+        }
+
+        if (ikRightArm && rightHandObj != null)
         {
             // Set the right hand target position and rotation, if one has been assigned
-            if (rightHandObj != null)
-            {
-                myAnimator.SetIKPositionWeight(AvatarIKGoal.RightHand, 1);
-                myAnimator.SetIKRotationWeight(AvatarIKGoal.RightHand, 1);
+            myAnimator.SetIKPositionWeight(AvatarIKGoal.RightHand, 1);
+            myAnimator.SetIKRotationWeight(AvatarIKGoal.RightHand, 1);
 
-                if (shouldAnimLerp)
-                {
-                    //Using Lerp
-                    //Vector3 currentPos = myAnimator.GetIKPosition(AvatarIKGoal.RightHand);
-                    Vector3 targetPos = rightHandObj.position;
+            rightHandPosCurrentAndGoal[0] = Vector3.MoveTowards(rightHandPosCurrentAndGoal[0], rightHandPosCurrentAndGoal[1], Time.deltaTime * moveSpeed * POSITIONAL_UPDATE_SPEED);
+            rightHandRotCurrentAndGoal[0] = Quaternion.RotateTowards(rightHandRotCurrentAndGoal[0], rightHandRotCurrentAndGoal[1], Time.deltaTime * moveSpeed * ROTATIONAL_UPDATE_SPEED);
+            rightHandObj.localPosition = rightHandPosCurrentAndGoal[0];
+            rightHandObj.rotation = rightHandRotCurrentAndGoal[0];
 
-                    currentR = Vector3.Lerp(currentR, targetPos, Time.deltaTime * lerpSpeed);
-                    //myAnimator.SetIKPosition(AvatarIKGoal.RightHand, currentR);
-
-
-                    Debug.DrawLine(currentR, targetPos);
-
-                    currentRotationR = Quaternion.Lerp(currentRotationR, rightHandObj.rotation, Time.deltaTime * lerpSpeed);
-                    myAnimator.SetIKRotation(AvatarIKGoal.RightHand, currentRotationR);
-
-
-                    rightArmAdjusted.transform.position = currentR;
-                    rightArmAdjusted.transform.rotation = currentRotationR;
-                    rightArmAdjusted.Translate(rArmAdjustment);
-
-                    myAnimator.SetIKPosition(AvatarIKGoal.RightHand, rightArmAdjusted.position);
-
-                }
-                else
-                {
-                    myAnimator.SetIKPosition(AvatarIKGoal.RightHand, rightHandObj.position);
-                    myAnimator.SetIKRotation(AvatarIKGoal.RightHand, rightHandObj.rotation);
-                }
-            }
+            myAnimator.SetIKPosition(AvatarIKGoal.RightHand, rightHandObj.TransformPoint(rightHandObj.localPosition));
+            myAnimator.SetIKRotation(AvatarIKGoal.RightHand, rightHandObj.rotation);
         }
-        //if the IK is not active, set the position and rotation of the hand back to the original position
+        // If the IK is not active, set the position and rotation of the hand back to the original position
         else
         {
             myAnimator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0);
             myAnimator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0);
-            //currentR = Vector3.zero;
         }
 
-
-        if (ikLeftArm)
+        if (ikLeftArm && leftHandObj != null)
         {
-            if (leftHandObj != null)
-            {
-                myAnimator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 1);
-                myAnimator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 1);
-                
-                if (shouldAnimLerp)
-                {
-                    //Using Lerp
-                    Vector3 currentPos = myAnimator.GetIKPosition(AvatarIKGoal.LeftHand);
-                    Vector3 targetPos = leftHandObj.position;
+            myAnimator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 1);
+            myAnimator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 1);
 
-                    currentL = Vector3.Lerp(currentL, targetPos, Time.deltaTime * lerpSpeed);
-                    myAnimator.SetIKPosition(AvatarIKGoal.LeftHand, currentL);
+            leftHandPosCurrentAndGoal[0] = Vector3.MoveTowards(leftHandPosCurrentAndGoal[0], leftHandPosCurrentAndGoal[1], Time.deltaTime * moveSpeed * POSITIONAL_UPDATE_SPEED);
+            leftHandRotCurrentAndGoal[0] = Quaternion.RotateTowards(leftHandRotCurrentAndGoal[0], leftHandRotCurrentAndGoal[1], Time.deltaTime * moveSpeed * ROTATIONAL_UPDATE_SPEED);
+            leftHandObj.localPosition = leftHandPosCurrentAndGoal[0];
+            leftHandObj.rotation = leftHandRotCurrentAndGoal[0];
 
-
-                    Debug.DrawLine(currentL, targetPos);
-
-                    currentRotationL = Quaternion.Lerp(currentRotationL, leftHandObj.rotation, Time.deltaTime * lerpSpeed);
-                    myAnimator.SetIKRotation(AvatarIKGoal.LeftHand, currentRotationL);
-                }
-                else
-                {
-                    myAnimator.SetIKPosition(AvatarIKGoal.LeftHand, leftHandObj.position);
-                    myAnimator.SetIKRotation(AvatarIKGoal.LeftHand, leftHandObj.rotation);
-                }
-            }
+            myAnimator.SetIKPosition(AvatarIKGoal.LeftHand, leftHandObj.TransformPoint(leftHandObj.localPosition));
+            myAnimator.SetIKRotation(AvatarIKGoal.LeftHand, leftHandObj.rotation);
         }
-        //if the IK is not active, set the position and rotation of the hand back to the original position
+        // If the IK is not active, set the position and rotation of the hand back to the original position
         else
         {
             myAnimator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0);
             myAnimator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0);
-            //currentL = Vector3.zero;
         }
     }
 
+    /*
     [Rpc(SendTo.NotMe)]
     public void setIKActiveRPC(bool value)
     {
@@ -385,15 +346,16 @@ public class AnimatorHandler : NetworkBehaviour
         ikLeftArm = value;
     }
 
-//    [Rpc(SendTo.NotMe)]
-//    public void setIKRightArmPositionRPC(Vector3 pos)
-//    {
-//        rightHandObj.transform.position = pos;
-//    }
+    [Rpc(SendTo.NotMe)]
+    public void setIKRightArmPositionRPC(Vector3 pos)
+    {
+       rightHandObj.transform.position = pos;
+    }
 
-//    [Rpc(SendTo.NotMe)]
-//    public void setIKLeftArmPositionRPC(Vector3 pos)
-//    {
-//        leftHandObj.transform.position = pos;
-//    }
+    [Rpc(SendTo.NotMe)]
+    public void setIKLeftArmPositionRPC(Vector3 pos)
+    {
+        leftHandObj.transform.position = pos;
+    }
+    */
 }

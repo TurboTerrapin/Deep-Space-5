@@ -2,7 +2,7 @@
     ProximityMap.cs
     - Handles tactician radar map
     Contributor(s): Jake Schott
-    Last Updated: 8/11/2026
+    Last Updated: 12/5/2026
 */
 
 using System.Collections;
@@ -22,13 +22,12 @@ public class ProximityMap : MonoBehaviour, IPowerable
     public GameObject proximity_map_renderer;
     public Sprite proximity_map_circular_icon;
 
-    private GameObject this_ship;
     private GameObject world_root;
     private GameObject map_center_icon;
     private ProximityMapOptions proximity_map_options; //used for zooming
 
     private float[] corresponding_sizes = new float[0];
-    private GameObject[] corresponding_icons = new GameObject[0];
+    private SpriteRenderer[] corresponding_icons = new SpriteRenderer[0];
     private Color[] corresponding_colors = new Color[0];
     private Vector2[] corresponding_locations = new Vector2[0];
     private Vector2[][] phaser_locations = new Vector2[][] 
@@ -42,7 +41,6 @@ public class ProximityMap : MonoBehaviour, IPowerable
 
     private void Start()
     {
-        this_ship = ReferenceAssistor.Instance.spaceship;
         world_root = ReferenceAssistor.Instance.world_root;
         map_center_icon = proximity_map_display.transform.GetChild(1).GetChild(0).gameObject;
         proximity_map_options = GetComponent<ProximityMapOptions>();
@@ -61,7 +59,7 @@ public class ProximityMap : MonoBehaviour, IPowerable
             {
                 Color c = corresponding_colors[i];
                 c.a = a;
-                corresponding_icons[i].GetComponent<SpriteRenderer>().color = c;
+                corresponding_icons[i].color = c;
             }
 
             yield return null;
@@ -126,7 +124,7 @@ public class ProximityMap : MonoBehaviour, IPowerable
             float item_size = (corresponding_sizes[i] / (ScenarioManager.BOUNDARY_SIZE * MAP_SIZE_RELATIVE_TO_BOUNDARY)) * (MAP_CUTOFF * 2.0f) * (0.1f);
             item_size = item_size + (item_size * zoom_percentage);
             corresponding_icons[i].transform.localScale = new Vector3(item_size, item_size, 1.0f);
-            corresponding_icons[i].SetActive(Mathf.Abs(corresponding_icons[i].transform.localPosition.x) < (MAP_CUTOFF + (item_size * 5.0f)) && Mathf.Abs(corresponding_icons[i].transform.localPosition.y) < (MAP_CUTOFF + (item_size * 5.0f)));
+            corresponding_icons[i].gameObject.SetActive(Mathf.Abs(corresponding_icons[i].transform.localPosition.x) < (MAP_CUTOFF + (item_size * 5.0f)) && Mathf.Abs(corresponding_icons[i].transform.localPosition.y) < (MAP_CUTOFF + (item_size * 5.0f)));
         }
 
         //adjust phasers
@@ -179,7 +177,7 @@ public class ProximityMap : MonoBehaviour, IPowerable
             if (map_items.Count < 100 && map_item != null)
             {
                 Vector2 m_position_xy = new Vector2(m.position.x, m.position.z);
-                if (map_item.isVisible() && Vector2.Distance(Vector2.zero, m_position_xy) < ((map_item.getSize() * 0.5f) + ScenarioManager.BOUNDARY_SIZE * MAP_SIZE_RELATIVE_TO_BOUNDARY * 0.5f))
+                if (map_item.isVisible() && map_item.getInterestType() != ScenarioNavigation.PointIconType.Valuable && Vector2.Distance(Vector2.zero, m_position_xy) < ((map_item.getSize() * 0.5f) + ScenarioManager.BOUNDARY_SIZE * MAP_SIZE_RELATIVE_TO_BOUNDARY * 0.5f))
                 {
                     map_items.Add(m.gameObject);
                 }
@@ -187,7 +185,7 @@ public class ProximityMap : MonoBehaviour, IPowerable
         }
 
         corresponding_locations = new Vector2[map_items.Count];
-        corresponding_icons = new GameObject[map_items.Count];
+        corresponding_icons = new SpriteRenderer[map_items.Count];
         corresponding_colors = new Color[map_items.Count];
         corresponding_sizes = new float[map_items.Count];
 
@@ -196,7 +194,7 @@ public class ProximityMap : MonoBehaviour, IPowerable
             corresponding_locations[i] =
                 new Vector2(map_items[i].transform.position.x, map_items[i].transform.position.z);
 
-            GameObject item_to_add = null;
+            SpriteRenderer item_to_add = null;
             MapItem item_info = map_items[i].GetComponent<MapItem>();
             bool item_is_ship = item_info.isShip();
             int type_index = 0; //obstacle
@@ -208,7 +206,7 @@ public class ProximityMap : MonoBehaviour, IPowerable
             {
                 type_index = 1; //collectible item
             }
-            item_to_add = proximity_map_renderer.transform.GetChild(0).GetChild(0).GetChild(0).gameObject;
+            item_to_add = proximity_map_renderer.transform.GetChild(0).GetChild(0).GetChild(0).GetComponent<SpriteRenderer>();
             item_to_add.transform.parent = proximity_map_renderer.transform.GetChild(0).GetChild(type_index + 1);
 
             //if ship or obstacle, rotate
@@ -223,10 +221,10 @@ public class ProximityMap : MonoBehaviour, IPowerable
 
             Color icon_color = item_info.getColor();
             Sprite icon_texture = item_info.getSprite();
-            item_to_add.GetComponent<SpriteRenderer>().color = new Color(icon_color.r, icon_color.g, icon_color.b, 0.5f);
+            item_to_add.color = new Color(icon_color.r, icon_color.g, icon_color.b, 0.5f);
             if (icon_texture != null)
             {
-                item_to_add.GetComponent<SpriteRenderer>().sprite = icon_texture;
+                item_to_add.sprite = icon_texture;
             }
 
             corresponding_icons[i] = item_to_add;

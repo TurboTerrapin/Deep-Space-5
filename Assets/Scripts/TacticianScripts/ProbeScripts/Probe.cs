@@ -3,7 +3,7 @@
     - Alerts ProbeController.cs when damaged
     - Handles visual things
     Contributor(s): Jake Schott
-    Last Updated: 10/2/2026
+    Last Updated: 12/1/2026
 */
 
 using System.Collections;
@@ -12,12 +12,12 @@ using UnityEngine;
 public class Probe : MonoBehaviour, IDamageable
 {
     private ProbeController probe_controller;
-
-    private Coroutine self_destruct_coroutine = null;
+    private CollectibleItem collectible_item;
 
     private void Start()
     {
         probe_controller = ReferenceAssistor.Instance.module_handlers[1].GetComponent<ProbeController>();
+        collectible_item = GetComponent<CollectibleItem>();
     }
 
     public void damage(float damage, IDamageable.DamageType damage_type)
@@ -30,8 +30,9 @@ public class Probe : MonoBehaviour, IDamageable
     {
         GetComponent<MapItem>().setColor(ReferenceAssistor.COLOR_OPTIONS[2]);
         GetComponent<AudioSource>().Play();
+        GetComponent<MeshRenderer>().renderingLayerMask = RenderingLayerMask.defaultRenderingLayerMask;
         StopAllCoroutines();
-        self_destruct_coroutine = StartCoroutine(selfDestruct());
+        StartCoroutine(selfDestruct());
     }
 
     IEnumerator selfDestruct()
@@ -39,23 +40,12 @@ public class Probe : MonoBehaviour, IDamageable
         //runs until destroyed
         while (true) 
         {
-            for (int i = 1; i < 4; i++)
-            {
-                transform.GetChild(i).GetComponent<Renderer>().material = ReferenceAssistor.Instance.lit_orange;
-            }
-            transform.GetChild(0).gameObject.SetActive(true);
-            foreach (Transform light in transform.GetChild(0))
-            {
-                light.GetComponent<Light>().color = new Color(1.0f, 0.47f, 0.0f);
-            }
+            collectible_item.setEmissiveMeshes(ReferenceAssistor.Instance.lit_orange);
+            transform.GetChild(1).gameObject.SetActive(true);
             yield return new WaitForSeconds(0.1f);
-            
-            for (int i = 1; i < 4; i++)
-            {
-                transform.GetChild(i).GetComponent<Renderer>().material = ReferenceAssistor.Instance.pure_black;
-            }
-            transform.GetChild(0).gameObject.SetActive(false);
-            
+
+            collectible_item.setEmissiveMeshes(ReferenceAssistor.Instance.pure_black); 
+            transform.GetChild(1).gameObject.SetActive(false);
             yield return new WaitForSeconds(0.1f);
         }
     }

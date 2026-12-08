@@ -136,7 +136,7 @@ public class Torpedo : NetworkBehaviour
 
         // Create the explosion
         EffectsHandler effects_handler = ReferenceAssistor.Instance.effects_handler;
-        effects_handler.createExplosion(transform.position, 4.0f, true, GetComponent<MapItem>().getColor());
+        effects_handler.createExplosion(transform.position, 4.0f, 0.0f, GetComponent<MapItem>().getColor());
 
         // Deactivate torpedo
         current_target = null;

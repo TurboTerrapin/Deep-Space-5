@@ -3,7 +3,7 @@
     - Handles launching of probe
     - Handles destroying of probe
     Contributor(s): Jake Schott
-    Last Updated: 8/25/2026
+    Last Updated: 12/6/2026
 */
 
 using System.Collections;
@@ -19,6 +19,8 @@ public class ProbeController : NetworkBehaviour, IControllable, IPowerable, IIKT
     private static float DIAL_TURN_TIME = 0.5f;
     private static float[] FUNCTION_TIMES = new float[] { 3.5f, 2.0f }; //how long it takes to launch or self-destruct the probe
     private static float PROBE_TRANSFORM_ADJUSTMENT_TIME = 0.5f; //how long it takes for the probe to move forward
+    private static float PROBE_DESTRUCT_EXPLOSION_SIZE = 3.0f;
+    private static float PROBE_DESTRUCT_EXPLOSION_DAMAGE = 2.0f;
     private static float MAX_POWER_CONSUMPTION = 0.5f; //equates to 5 circles
 
     private string[] CONTROL_NAMES = new string[2] { "LAUNCH PROBE", "DESTROY PROBE" };
@@ -77,6 +79,9 @@ public class ProbeController : NetworkBehaviour, IControllable, IPowerable, IIKT
 
         hud_infos[0].setButtons(BUTTON_LISTS[0]);
         hud_infos[1].setButtons(BUTTON_LISTS[1]);
+
+        hud_infos[0].setInfo(INFO_MESSAGES[0]);
+        hud_infos[1].setInfo(INFO_MESSAGES[1]);
     }
 
     public HUDInfo getHUDinfo(GameObject current_target)
@@ -413,7 +418,7 @@ public class ProbeController : NetworkBehaviour, IControllable, IPowerable, IIKT
             //handle destruction
             if (probe_health <= 0.0f) 
             {
-                ReferenceAssistor.Instance.effects_handler.createExplosion(current_probe.transform.position, 3.0f, false);
+                ReferenceAssistor.Instance.effects_handler.createExplosion(current_probe.transform.position, PROBE_DESTRUCT_EXPLOSION_SIZE, PROBE_DESTRUCT_EXPLOSION_DAMAGE);
                 current_probe.GetComponent<NetworkObject>().Despawn(true);
                 transmitProbeConnectionChangeRPC(false, false);
             }
@@ -590,14 +595,13 @@ public class ProbeController : NetworkBehaviour, IControllable, IPowerable, IIKT
             {
                 active_dial = 0;
                 BUTTON_LISTS[0][0].updateInteractable(true);
-                BUTTON_LISTS[1][0].updateInteractable(false);
             }
             else
             {
                 active_dial = -1;
                 BUTTON_LISTS[0][0].updateInteractable(false);
-                BUTTON_LISTS[1][0].updateInteractable(false);
             }
+            BUTTON_LISTS[1][0].updateInteractable(false);
         }
         updateDialDisplays();
     }
@@ -699,6 +703,7 @@ public class ProbeController : NetworkBehaviour, IControllable, IPowerable, IIKT
         //start launch
         if (index == 0)
         {
+            ReferenceAssistor.Instance.stat_tracker.incrementStat("ProbesLaunched");
             probe_function_coroutine = StartCoroutine(probeLaunchSequence());
         }
         else //start destruct

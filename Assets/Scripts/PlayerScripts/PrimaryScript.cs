@@ -5,8 +5,9 @@
     - Manages the HUD display for control interaction
     - Sends user inputs to control script if looking at said control and within RAYCAST_RANGE
     - Handles transmitting IK targets for hand movement animations
+    - Handles pausing and unpausing
     Contributor(s): Jake Schott, John Aylward
-    Last Updated: 10/5/2026
+    Last Updated: 12/5/2026
 */
 
 using System.Collections;
@@ -18,7 +19,7 @@ using UnityEngine.SceneManagement;
 public abstract class PrimaryScript : MonoBehaviour
 {
     //CLASS CONSTANTS
-    protected static float RAYCAST_RANGE = 0.85f;
+    protected static float RAYCAST_RANGE = 0.7f;
 
     //GAME OBJECTS
     public Sprite button_rounded_edge;
@@ -46,7 +47,7 @@ public abstract class PrimaryScript : MonoBehaviour
     protected bool control_update_flag = false;
     protected int curr_seat = -1;
     protected bool is_sitting = false;
-    protected Coroutine seat_check_coroutine = null;
+    protected Coroutine interactables_check_coroutine = null;
     protected Coroutine control_check_coroutine = null;
     protected Coroutine ray_target_check_coroutine = null;
 
@@ -175,7 +176,7 @@ public abstract class PrimaryScript : MonoBehaviour
         //free player movement, show initial pop-up notification, begin gameplay
         can_pause = true;
         player_prefab.GetComponent<PlayerMove>().Initialize();
-        seat_check_coroutine = StartCoroutine(seatCheck());
+        interactables_check_coroutine = StartCoroutine(interactablesCheck());
         activate();
         if (hints_setting == true && HUD_setting < 2 && SceneManager.GetActiveScene().name.CompareTo("IntroSequence") != 0)
         {
@@ -255,6 +256,13 @@ public abstract class PrimaryScript : MonoBehaviour
         return (Vector3.SignedAngle(player_prefab.transform.forward, plr_camera.transform.forward, player_prefab.transform.up) < 0.0f);
     }
 
+    //returns true if object is to the left of the player
+    public bool objectIsLeftOfPlayer(GameObject look_object)
+    {
+        Vector3 to_target = (look_object.transform.position - player_prefab.transform.position).normalized;
+        return (Vector3.Cross(player_prefab.transform.forward, to_target).y < 0);
+    }
+
     public int currentSeat()
     {
         return curr_seat;
@@ -272,7 +280,7 @@ public abstract class PrimaryScript : MonoBehaviour
             default_view.SetActive(HUD_setting < 2); //default
             minimized_view.SetActive(HUD_setting == 2); //minimized
             control_update_flag = true; //forces an update
-            GetComponent<SecondaryScript>().setPermanentOverlayVisibility(HUD_setting == 0);
+            GetComponent<SecondaryScript>().updateSecondaryInfoConfiguration(HUD_setting);
         }
     }
 
@@ -348,15 +356,9 @@ public abstract class PrimaryScript : MonoBehaviour
         pause_confirm_quit_menu.SetActive(false);
         GetComponent<SecondaryScript>().setSecondaryInfoVisibility(is_active && HUD_setting < 2);
         GetComponent<SecondaryScript>().setPermanentOverlayVisibility(is_active && HUD_setting == 0);
-        GetComponent<SecondaryScript>().setSittingOverlayVisibility(is_active && is_sitting && HUD_setting == 0);
+        GetComponent<SecondaryScript>().setSittingOverlayVisibility(is_active && is_sitting && control_check_coroutine != null && HUD_setting == 0);
         paused = false;
-        if (is_active == true)
-        {
-            if (HUD_setting != 4)
-            {
-                cursor.SetActive(GetComponent<SecondaryScript>().isDisplayingPopupNotification() == false);
-            }
-        }
+        cursor.SetActive(is_active && plr_camera != null && plr_camera.gameObject.activeInHierarchy && HUD_setting != 4 && !GetComponent<SecondaryScript>().isDisplayingPopupNotification());
     }
 
     public void activate()
@@ -374,6 +376,7 @@ public abstract class PrimaryScript : MonoBehaviour
         is_active = false;
         can_pause = allow_pausing;
         GetComponent<SecondaryScript>().setSecondaryInfoVisibility(false);
+        GetComponent<SecondaryScript>().checkStationFunctionsInput(true);
         if (allow_pausing == false && paused == true)
         {
             unpause();
@@ -384,6 +387,11 @@ public abstract class PrimaryScript : MonoBehaviour
             UnityEngine.Cursor.lockState = CursorLockMode.None;
         }
         cursor.SetActive(false);
+    }
+
+    public GameObject getPlayerCamera()
+    {
+        return plr_camera.gameObject;
     }
 
     public int getHUD()
@@ -422,33 +430,50 @@ public abstract class PrimaryScript : MonoBehaviour
     }
 
     //runs on Update() time
-    protected IEnumerator seatCheck()
+    protected IEnumerator interactablesCheck()
     {
         while (is_sitting == false)
         {
             yield return null;
-            checkForSeats();
+            checkForPause();
+            checkForInteractables();
         }
-        seat_check_coroutine = null;
+        interactables_check_coroutine = null;
     }
 
-    //called by seatCheck()
-    protected void checkForSeats()
+    //runs on Update() time
+    protected IEnumerator pauseCheck()
+    {
+        do
+        {
+            yield return null;
+            checkForPause();
+        }
+        while (control_check_coroutine == null && interactables_check_coroutine == null);
+    }
+
+    //updates the interactable UI element
+    protected void updateInteractableIndicator(Color c, string interaction_name, string button_option)
+    {
+        foreach (Transform t in default_view.transform.GetChild(0).GetChild(1))
+        {
+            t.GetComponent<UnityEngine.UI.RawImage>().color = c;
+        }
+        default_view.transform.GetChild(0).GetChild(2).GetComponent<TMP_Text>().color = c;
+        default_view.transform.GetChild(0).GetChild(2).GetComponent<TMP_Text>().SetText(interaction_name);
+        default_view.transform.GetChild(0).GetChild(3).GetChild(4).GetComponent<TMP_Text>().SetText(button_option);
+        minimized_view.transform.GetChild(0).GetChild(0).GetComponent<TMP_Text>().SetText(button_option);
+    }
+
+    //called by interactablesCheck()
+    protected void checkForInteractables()
     {
         if (!paused && is_active && player_prefab != null && !GetComponent<SecondaryScript>().isDisplayingPopupNotification())
         {
             int closest_seat = getClosestSeat();
             if (closest_seat >= 0) //can sit
             {
-                //update seat indicator color and information
-                Color c = getSeatColor(closest_seat);
-                foreach (Transform t in default_view.transform.GetChild(0).GetChild(1))
-                {
-                    t.GetComponent<UnityEngine.UI.RawImage>().color = c;
-                }
-                default_view.transform.GetChild(0).GetChild(2).GetComponent<TMP_Text>().color = c;
-                default_view.transform.GetChild(0).GetChild(2).GetComponent<TMP_Text>().SetText(getSeatName(closest_seat));
-
+                updateInteractableIndicator(getSeatColor(closest_seat), getSeatName(closest_seat), "SIT DOWN");
                 primary_info.SetActive(true);
 
                 if (UnityEngine.Input.GetKeyDown(input_options[13][0])) //trying to sit down
@@ -462,11 +487,27 @@ public abstract class PrimaryScript : MonoBehaviour
                         player_prefab.GetComponent<CameraMove>().LockCamera();
                         player_prefab.GetComponent<CameraMove>().cameraHolder.parent = player_prefab.GetComponent<CameraMove>().headTransform;
                         startSitDownAnimation();
+                        StartCoroutine(pauseCheck());
                     }
                 }
             }
-            else //can't sit
+            else //can't sit, check for interaction
             {
+                string closest_interaction = ReferenceAssistor.Instance.interaction_manager.checkForInteractables(player_prefab.transform.position);
+                if (string.IsNullOrEmpty(closest_interaction) == false) //can interact
+                {
+                    InteractionManager.InteractionInfo interaction_info = ReferenceAssistor.Instance.interaction_manager.getInteractionInfo(closest_interaction);
+                    updateInteractableIndicator(interaction_info.interaction_color, interaction_info.interaction_name, interaction_info.interaction_action_label);
+                    primary_info.SetActive(true);
+
+                    if (UnityEngine.Input.GetKeyDown(input_options[13][0])) //trying to interact
+                    {
+                        interaction_info.interaction_handler.activateInteraction(interaction_info.interaction_name);
+                        ReferenceAssistor.Instance.interaction_manager.removeInteraction(interaction_info.interaction_name);
+                        primary_info.SetActive(false);
+                    }
+                    return;
+                }
                 primary_info.SetActive(false);
             }
 
@@ -484,6 +525,9 @@ public abstract class PrimaryScript : MonoBehaviour
 
         my_animation_controller.setIKActive(true);
         my_animation_controller.setIKHead(true);
+        my_animation_controller.setIKLeftArm(true);
+        my_animation_controller.setIKRightArm(true);
+        resetIK();
 
         GetComponent<SecondaryScript>().setSittingOverlayVisibility(HUD_setting == 0);
 
@@ -504,7 +548,7 @@ public abstract class PrimaryScript : MonoBehaviour
         player_prefab.GetComponent<PlayerMove>().Initialize();
 
         curr_seat = -1;
-        seat_check_coroutine = StartCoroutine(seatCheck());
+        interactables_check_coroutine = StartCoroutine(interactablesCheck());
     }
 
     public void initiateGetUp()
@@ -524,20 +568,16 @@ public abstract class PrimaryScript : MonoBehaviour
         resetButtons();
         onSittingChange();
 
+        resetIK();
         startGetUpAnimation();
+        StartCoroutine(pauseCheck());
     }
 
     protected void updateIK()
     {
-        //off by default
-        my_animation_controller.setIKRightArm(false);
-        my_animation_controller.setIKLeftArm(false);
-
         if (current_controllable != null) //IControllable, move hand
         {
-            bool looking_left = isLookingLeft();
-            my_animation_controller.setIKRightArm(!looking_left);
-            my_animation_controller.setIKLeftArm(looking_left);
+            bool looking_left = objectIsLeftOfPlayer(current_ray_target);
 
             IIKTargetable target_IK = current_controllable as IIKTargetable;
             if (target_IK != null)
@@ -547,51 +587,67 @@ public abstract class PrimaryScript : MonoBehaviour
                 my_animation_controller.setLerpSpeed(target_IK.getLerpSpeed());
 
                 //set the animation type
-                my_animation_controller.setHandInteractionType(target_IK.getHandInteractionType());
+                if (target_IK.getHandInteractionType() != AnimatorHandler.HandInteractionType.None)
+                {
+                    my_animation_controller.setHandInteractionType(target_IK.getHandInteractionType());
+                }
+                else
+                {
+                    //set to none, abort
+                    my_animation_controller.setRightArmIKTransform(null, Vector3.zero);
+                    my_animation_controller.setLeftArmIKTransform(null);
+                    return;
+                }
 
                 if (looking_left == true)
                 {
                     //move the left arm target
                     my_animation_controller.setLeftArmIKTransform(target_IK.getIKTarget(current_ray_target.gameObject));
                     my_animation_controller.setAnimatorLayerWeight("LeftHandLayer", 1f);
+
+                    //stop moving right arm
+                    my_animation_controller.setRightArmIKTransform(null, Vector3.zero);
                 }
                 else
                 {
                     //move the right arm target
-                    my_animation_controller.setRightArmIKTransform(target_IK.getIKTarget(current_ray_target.gameObject));
+                    my_animation_controller.setRightArmIKTransform(target_IK.getIKTarget(current_ray_target.gameObject), target_IK.getRightHandOffset());
+                    my_animation_controller.setAnimatorLayerWeight("RightHandLayer", 1f);
 
                     //flip the arm rotation if the control needs it, usually for controls like the aux power lever
                     my_animation_controller.flipRightArmIKRotation(target_IK.getRightHandFlip());
 
-                    //move the right hand to a specific spot offset from the actual target, usually when the the animation is press or pinch
-                    my_animation_controller.adjustRightArmIKPosition(target_IK.getRightHandOffset());
-                    my_animation_controller.setAnimatorLayerWeight("RightHandLayer", 1f);
+                    //stop moving left arm
+                    my_animation_controller.setLeftArmIKTransform(null);
                 }
             }
             else //otherwise fallback to normal IK mode
             {
                 if (looking_left == true)
                 {
-                    my_animation_controller.setLeftArmIKPosition(current_ray_target.transform.position);
-                    my_animation_controller.setLeftArmIKRotation(player_prefab.transform.localRotation);
+                    my_animation_controller.setLeftArmIKTransform(current_ray_target.transform);
                 }
                 else
                 {
-                    my_animation_controller.setRightArmIKPosition(current_ray_target.transform.position);
-                    my_animation_controller.setRightArmIKRotation(player_prefab.transform.localRotation);
+                    my_animation_controller.setRightArmIKTransform(current_ray_target.transform, Vector3.zero);
                 }
             }
         }
+        else
+        {
+            resetIK();
+        }
     }
 
-    //resets IK (called when not looking at a control or sensor)
+    //resets IK (called when not looking at a control)
     protected void resetIK()
     {
-        my_animation_controller.setIKRightArm(false);
-        my_animation_controller.setIKLeftArm(false);
+        my_animation_controller.setLeftArmIKTransform(null);
+        my_animation_controller.setRightArmIKTransform(null, Vector3.zero);
         my_animation_controller.resetLerpSpeed();
         my_animation_controller.setAnimatorLayerWeight("RightHandLayer", 0.0f);
         my_animation_controller.setAnimatorLayerWeight("LeftHandLayer", 0.0f);
+        my_animation_controller.setHandInteractionType(AnimatorHandler.HandInteractionType.None);
     }
 
     //runs on FixedUpdate() time (this code is meant to improve raycast consistency/avoid flickering)
@@ -632,12 +688,29 @@ public abstract class PrimaryScript : MonoBehaviour
         }
     }
 
+    private void checkForPause()
+    {
+        //handle pausing and unpausing
+        if (Input.GetKeyDown(KeyCode.Escape) == true && can_pause == true)
+        {
+            if (paused == false)
+            {
+                pause();
+            }
+            else
+            {
+                unpause();
+            }
+        }
+    }
+
     //runs on Update() time
     protected IEnumerator controlCheck()
     {
         while (is_sitting == true)
         {
             yield return null;
+            checkForPause();
             checkForControlsAndInputs();
         }
 
@@ -770,9 +843,9 @@ public abstract class PrimaryScript : MonoBehaviour
                 }
             }
 
-            resetIK();
             GetComponent<SecondaryScript>().setSittingRightSideVisibility(false);
             primary_info.SetActive(false); //hide UI indicator if not looking at a control
+            resetIK();
             updateCursorMode(true);
             updateInfoOverlayOffset();
         }

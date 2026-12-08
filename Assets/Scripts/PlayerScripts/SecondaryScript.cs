@@ -2,15 +2,15 @@
     SecondaryScript.cs
     - Helps with secondary info that isn't primary control interactions
     - Handles displaying pop-up notifications
+    - Handles displaying pop-up dialogue
     Contributor(s): Jake Schott
-    Last Updated: 10/5/2026
+    Last Updated: 12/1/2026
 */
 
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class SecondaryScript : MonoBehaviour
 {
@@ -23,15 +23,33 @@ public class SecondaryScript : MonoBehaviour
     private GameObject stations_button;
     private GameObject current_station_indicator;
     private GameObject station_functions;
-    private GameObject mission_objective;
     private GameObject sitting_overlay;
     private GameObject sitting_left_side;
     private GameObject sitting_right_side;
+    private GameObject dialogue_overlay;
     private GameObject primary_default_power_circles;
 
+    private bool permanent_overlay_top_accessible = true;
     private List<int> popup_notification_queue = new List<int>();
+    private List<DialogueInfo> popup_dialogue_queue = new List<DialogueInfo>();
     private float displayed_power = 0.0f;
-    private Coroutine popup_notification_animation_coroutine = null;
+    private Coroutine popup_animation_coroutine = null;
+
+    private struct DialogueInfo
+    {
+        public string dialogue_speaker;
+        public string dialogue_content;
+        public Color dialogue_color;
+        public float display_time;
+
+        public DialogueInfo(string speaker, string content, Color c, float time)
+        {
+            dialogue_speaker = speaker;
+            dialogue_content = content;
+            dialogue_color = c;
+            display_time = time;    
+        }
+    }
 
     private void Awake()
     {
@@ -39,44 +57,60 @@ public class SecondaryScript : MonoBehaviour
         stations_button = permanent_overlay.transform.GetChild(0).gameObject;
         current_station_indicator = permanent_overlay.transform.GetChild(1).gameObject;
         station_functions = permanent_overlay.transform.GetChild(2).gameObject;
-        mission_objective = permanent_overlay.transform.GetChild(3).gameObject;
         sitting_overlay = secondary_info.transform.GetChild(1).gameObject;
         sitting_left_side = sitting_overlay.transform.GetChild(0).gameObject;
         sitting_right_side = sitting_overlay.transform.GetChild(1).gameObject;
+        dialogue_overlay = secondary_info.transform.GetChild(3).gameObject;
         primary_default_power_circles = transform.GetChild(1).GetChild(0).GetChild(1).GetChild(3).GetChild(1).gameObject;
     }
 
-    public void setSecondaryInfoVisibility(bool active)
+    public void setPermanentOverlayTopAccessible(bool accessible)
     {
-        secondary_info.SetActive(active);
+        permanent_overlay_top_accessible = accessible;
+        setPermanentOverlayTopVisibility(stations_button.activeSelf && accessible);
     }
 
-    public void setPermanentOverlayVisibility(bool active)
+    public void setSecondaryInfoVisibility(bool visible)
     {
-        permanent_overlay.SetActive(active);
+        if (visible == false)
+        {
+            clearPopupNotifications();
+        }
+        secondary_info.SetActive(visible);
     }
 
-    private void setPermanentOverlayTopVisibility(bool active)
+    public void updateSecondaryInfoConfiguration(int HUD_setting)
     {
-        stations_button.SetActive(active);
-        current_station_indicator.SetActive(active);
+        setPermanentOverlayVisibility(HUD_setting == 0);
+        setPermanentOverlayTopVisibility(HUD_setting == 0 && permanent_overlay_top_accessible);
     }
 
-    public void setSittingOverlayVisibility(bool active)
+    public void setPermanentOverlayVisibility(bool visible)
     {
-        sitting_overlay.SetActive(active);
+        permanent_overlay.SetActive(visible);
     }
 
-    public void setSittingRightSideVisibility(bool active)
+    private void setPermanentOverlayTopVisibility(bool visible)
     {
-        sitting_right_side.SetActive(active);
+        stations_button.SetActive(visible);
+        current_station_indicator.SetActive(visible);
+    }
+
+    public void setSittingOverlayVisibility(bool visible)
+    {
+        sitting_overlay.SetActive(visible);
+    }
+
+    public void setSittingRightSideVisibility(bool visible)
+    {
+        sitting_right_side.SetActive(visible);
     }
 
     //updates station indicator in top right as well as colors on top
     public void onStationChange(Color c, Texture icon)
     {
         //handle station functions top left indicator and station icon top right indicator
-        if (SceneManager.GetActiveScene().name.CompareTo("IntroSequence") != 0)
+        if (permanent_overlay_top_accessible == true)
         {
             //update station icon
             current_station_indicator.transform.GetChild(2).gameObject.SetActive(icon != null);
@@ -251,7 +285,7 @@ public class SecondaryScript : MonoBehaviour
     {
         bool inputted = PrimaryScript.checkInputIndexDown(15);
 
-        if ((SceneManager.GetActiveScene().name.CompareTo("IntroSequence") == 0) || (inputted == false && force_hide == false))
+        if ((force_hide == false && inputted == false) || permanent_overlay_top_accessible == false || stations_button.transform.childCount == 0)
         {
             return;
         }
@@ -269,12 +303,24 @@ public class SecondaryScript : MonoBehaviour
         GetComponent<PrimaryScript>().setCursorVisibility(hide && !force_hide);
     }
 
+    public void displayPopupDialogue(string speaker_name, string dialogue_content, Color dialogue_color, float display_time)
+    {
+        DialogueInfo dialogue_info = new DialogueInfo(speaker_name, "\"" + dialogue_content.ToUpper() + "\"", dialogue_color, display_time);
+        if (popup_notification_queue.Count == 0 && isDisplayingPopupNotification() == false && dialogue_overlay.activeSelf == false)
+        {
+            popup_animation_coroutine = StartCoroutine(popupDialogueAnimation(dialogue_info));
+        }
+        else
+        {
+            popup_dialogue_queue.Add(dialogue_info);
+        }
+    }
 
     public void displayPopupNotification(int popup_index)
     {
-        if (popup_notification_queue.Count == 0 && isDisplayingPopupNotification() == false)
+        if (popup_notification_queue.Count == 0 && isDisplayingPopupNotification() == false && dialogue_overlay.activeSelf == false)
         {
-            popup_notification_animation_coroutine = StartCoroutine(popupNotificationAnimation(popup_index));
+            popup_animation_coroutine = StartCoroutine(popupNotificationAnimation(popup_index));
         }
         else
         {
@@ -294,20 +340,10 @@ public class SecondaryScript : MonoBehaviour
         return false;
     }
 
-    public bool isAnimatingPopupNotification()
-    {
-        return (popup_notification_animation_coroutine != null);
-    }
-
-    public bool hasPopupNotificationsInQueue()
-    {
-        return (popup_notification_queue.Count > 0);
-    }
-
-    private void clearPopupNotifications()
+    public void clearPopupNotifications()
     {
         //show stations button and current station indicator
-        setPermanentOverlayTopVisibility(true);
+        setPermanentOverlayTopVisibility(permanent_overlay_top_accessible);
 
         //clear pop-up queue
         popup_notification_queue.Clear();
@@ -321,9 +357,14 @@ public class SecondaryScript : MonoBehaviour
 
     private void checkForPopupNotificationToDisplay()
     {
-        if (popup_notification_animation_coroutine == null && popup_notification_queue.Count > 0)
+        if (popup_animation_coroutine == null && popup_notification_queue.Count > 0)
         {
-            popup_notification_animation_coroutine = StartCoroutine(popupNotificationAnimation(popup_notification_queue[0]));
+            popup_animation_coroutine = StartCoroutine(popupNotificationAnimation(popup_notification_queue[0]));
+        }
+        else if (popup_animation_coroutine == null && popup_dialogue_queue.Count > 0)
+        {
+            popup_animation_coroutine = StartCoroutine(popupDialogueAnimation(popup_dialogue_queue[0]));
+            popup_dialogue_queue.RemoveAt(0);
         }
     }
 
@@ -365,7 +406,7 @@ public class SecondaryScript : MonoBehaviour
         }
 
         popup_notification_queue.Remove(popup_index);
-        popup_notification.gameObject.SetActive(false);
+        popup_notification.SetActive(false);
         if (PrimaryScript.Instance.isPaused() == true)
         {
             clearPopupNotifications();
@@ -373,9 +414,79 @@ public class SecondaryScript : MonoBehaviour
 
         yield return null;
 
-        PrimaryScript.Instance.activate();
-        setPermanentOverlayTopVisibility(true);
-        popup_notification_animation_coroutine = null;
+        if (PrimaryScript.Instance.getPlayerCamera().activeInHierarchy == true)
+        {
+            PrimaryScript.Instance.activate();
+        }
+        setPermanentOverlayTopVisibility(permanent_overlay_top_accessible);
+        popup_animation_coroutine = null;
+        checkForPopupNotificationToDisplay();
+    }
+
+    IEnumerator popupDialogueAnimation(DialogueInfo dialogue_info)
+    {
+        setSecondaryInfoVisibility(true);
+
+        CanvasGroup dialogue_overlay_canvas_group = dialogue_overlay.GetComponent<CanvasGroup>();
+        dialogue_overlay_canvas_group.alpha = 0.0f;
+        foreach (Transform t in dialogue_overlay.transform.GetChild(1))
+        {
+            t.GetComponent<UnityEngine.UI.RawImage>().color = dialogue_info.dialogue_color;
+        }
+        dialogue_overlay.transform.GetChild(2).GetComponent<TMP_Text>().color = dialogue_info.dialogue_color;
+        dialogue_overlay.transform.GetChild(2).GetComponent<TMP_Text>().SetText(dialogue_info.dialogue_speaker.ToUpper());
+        TMP_Text overlay_text_content = dialogue_overlay.transform.GetChild(3).GetComponent<TMP_Text>();
+        overlay_text_content.SetText("");
+        dialogue_overlay.SetActive(true);
+
+        float fade_time = 0.5f;
+        while (fade_time > 0.0f && PrimaryScript.Instance.isPaused() == false)
+        {
+            fade_time -= Time.deltaTime;
+
+            dialogue_overlay_canvas_group.alpha = 1.0f - (fade_time / 0.5f);
+
+            yield return null;
+        }
+
+        dialogue_overlay.GetComponent<AudioSource>().Play();
+        int iterator = 0;
+        while (iterator < dialogue_info.dialogue_content.Length && PrimaryScript.Instance.isPaused() == false)
+        {
+            iterator++;
+            overlay_text_content.SetText(dialogue_info.dialogue_content.Substring(0, iterator));
+
+            yield return new WaitForSeconds(0.04f);
+        }
+        dialogue_overlay.GetComponent<AudioSource>().Stop();
+
+        float delay_time = dialogue_info.display_time;
+        while (delay_time > 0.0f)
+        {
+            delay_time -= Time.deltaTime;
+            if (PrimaryScript.Instance.isPaused() == true)
+            {
+                break;
+            }
+
+            yield return null;
+        }
+
+        fade_time = 0.5f;
+        while (fade_time > 0.0f && PrimaryScript.Instance.isPaused() == false)
+        {
+            fade_time -= Time.deltaTime;
+
+            dialogue_overlay_canvas_group.alpha = fade_time / 0.5f;
+
+            yield return null;
+        }
+
+        dialogue_overlay.SetActive(false);
+
+        yield return null;
+
+        popup_animation_coroutine = null;
         checkForPopupNotificationToDisplay();
     }
 }
