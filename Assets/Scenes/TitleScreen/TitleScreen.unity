@@ -144207,7 +144207,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1823344271}
-  - component: {fileID: 1823344272}
+  - component: {fileID: 1823344273}
+  - component: {fileID: 1823344274}
   m_Layer: 9
   m_Name: Dummy
   m_TagString: Untagged
@@ -144232,7 +144233,7 @@ Transform:
   - {fileID: 615584805}
   m_Father: {fileID: 1080425126}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1823344272
+--- !u!114 &1823344273
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -144258,22 +144259,96 @@ MonoBehaviour:
   - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
   - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
   - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
+  - {fileID: -3844206722285419240, guid: 519f92b9484311d47a5c769788708bb6, type: 3}
+  - {fileID: -5093386435638222322, guid: a3be09df36f3b0f4b8583d19185e68c2, type: 3}
   shirtMaterials:
   - {fileID: 2100000, guid: b4bd21e714cf54148adac786f2de5c9a, type: 2}
-  - {fileID: 2100000, guid: b4bd21e714cf54148adac786f2de5c9a, type: 2}
-  - {fileID: 2100000, guid: b4bd21e714cf54148adac786f2de5c9a, type: 2}
-  - {fileID: 2100000, guid: b4bd21e714cf54148adac786f2de5c9a, type: 2}
+  - {fileID: 2100000, guid: a9d5cc12ab40ffb4e9c140255cd757ad, type: 2}
+  - {fileID: 2100000, guid: 735beabe3ca14454e935147e3caa6a71, type: 2}
+  - {fileID: 2100000, guid: e20d86d05894a324eab7361bda3d1f7e, type: 2}
+  - {fileID: 2100000, guid: 9273f2998f01337429491d971ce8de91, type: 2}
+  - {fileID: 2100000, guid: 94fc5bd59218a8b46b20941d07350a11, type: 2}
   pantsObject: {fileID: 619242217}
   pantsModels:
   - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
   - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
   - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
   - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
+  - {fileID: 5999353034820508721, guid: 519f92b9484311d47a5c769788708bb6, type: 3}
+  - {fileID: -2469502947391117097, guid: a3be09df36f3b0f4b8583d19185e68c2, type: 3}
   pantsMaterials:
   - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
   - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
   - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
   - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
+  - {fileID: 2100000, guid: e2676895d190a3049bff8bbd697472ad, type: 2}
+  - {fileID: 2100000, guid: 3f7f9f41d1346c94fa5015723643a46d, type: 2}
+--- !u!114 &1823344274
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1823344270}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 491b2c7318394eb439cbf30b515aedbc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterCustomization
+  leftEyeObject: {fileID: 1322421049}
+  rightEyeObject: {fileID: 1642734886}
+  playerObject: {fileID: 1148178967}
+  hairModels:
+  - {fileID: 919132149155446097, guid: 677b9b4a2aa29f24d861096356e5bdb8, type: 3}
+  - {fileID: 919132149155446097, guid: 59a57ed8fbb0995469344757bf490d28, type: 3}
+  - {fileID: 919132149155446097, guid: 712206c064a35c3488416e0f8fef89dd, type: 3}
+  hairObject: {fileID: 518658935}
+  shirtObject: {fileID: 1891657113}
+  shirtModels:
+  - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
+  - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
+  - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
+  - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
+  - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
+  - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
+  - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
+  - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
+  - {fileID: -3844206722285419240, guid: 519f92b9484311d47a5c769788708bb6, type: 3}
+  - {fileID: -5093386435638222322, guid: a3be09df36f3b0f4b8583d19185e68c2, type: 3}
+  shirtMaterials:
+  - {fileID: 2100000, guid: b4bd21e714cf54148adac786f2de5c9a, type: 2}
+  - {fileID: 2100000, guid: a9d5cc12ab40ffb4e9c140255cd757ad, type: 2}
+  - {fileID: 2100000, guid: 735beabe3ca14454e935147e3caa6a71, type: 2}
+  - {fileID: 2100000, guid: e20d86d05894a324eab7361bda3d1f7e, type: 2}
+  - {fileID: 2100000, guid: de7bb1f00562e0f4d8ae9c7ce036a070, type: 2}
+  - {fileID: 2100000, guid: 342865b1145b4fb459a2bf3388a12611, type: 2}
+  - {fileID: 2100000, guid: cf1f43b96030e744e8cac62aa1608e86, type: 2}
+  - {fileID: 2100000, guid: f6fa859ef55ada34a87cca8013df780f, type: 2}
+  - {fileID: 2100000, guid: 9273f2998f01337429491d971ce8de91, type: 2}
+  - {fileID: 2100000, guid: 94fc5bd59218a8b46b20941d07350a11, type: 2}
+  pantsObject: {fileID: 619242217}
+  pantsModels:
+  - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
+  - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
+  - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
+  - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
+  - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
+  - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
+  - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
+  - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
+  - {fileID: 5999353034820508721, guid: 519f92b9484311d47a5c769788708bb6, type: 3}
+  - {fileID: -2469502947391117097, guid: a3be09df36f3b0f4b8583d19185e68c2, type: 3}
+  pantsMaterials:
+  - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
+  - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
+  - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
+  - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
+  - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
+  - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
+  - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
+  - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
+  - {fileID: 2100000, guid: e2676895d190a3049bff8bbd697472ad, type: 2}
+  - {fileID: 2100000, guid: 3f7f9f41d1346c94fa5015723643a46d, type: 2}
 --- !u!1 &1823794176
 GameObject:
   m_ObjectHideFlags: 0
@@ -150925,6 +151000,7 @@ MonoBehaviour:
   HintsToggle: {fileID: 1485576994}
   HintsLabel: {fileID: 714541376}
   HintsGroup: {fileID: 1485576992}
+  myVoiceChat: {fileID: 0}
 --- !u!114 &1872094235
 MonoBehaviour:
   m_ObjectHideFlags: 0
