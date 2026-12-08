@@ -279,7 +279,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 1266531769
+  GlobalObjectIdHash: 2290305919
   InScenePlacedSourceGlobalObjectIdHash: 2049436854
   DeferredDespawnTick: 0
   Ownership: 1
@@ -628,22 +628,30 @@ MonoBehaviour:
   - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
   - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
   - {fileID: 3254439933026420654, guid: 42b8e8b4d7ac39549b40c7bb4e8509dd, type: 3}
+  - {fileID: -3844206722285419240, guid: 519f92b9484311d47a5c769788708bb6, type: 3}
+  - {fileID: -5093386435638222322, guid: a3be09df36f3b0f4b8583d19185e68c2, type: 3}
   shirtMaterials:
   - {fileID: 2100000, guid: b4bd21e714cf54148adac786f2de5c9a, type: 2}
-  - {fileID: 2100000, guid: b4bd21e714cf54148adac786f2de5c9a, type: 2}
-  - {fileID: 2100000, guid: b4bd21e714cf54148adac786f2de5c9a, type: 2}
-  - {fileID: 2100000, guid: b4bd21e714cf54148adac786f2de5c9a, type: 2}
+  - {fileID: 2100000, guid: a9d5cc12ab40ffb4e9c140255cd757ad, type: 2}
+  - {fileID: 2100000, guid: 735beabe3ca14454e935147e3caa6a71, type: 2}
+  - {fileID: 2100000, guid: e20d86d05894a324eab7361bda3d1f7e, type: 2}
+  - {fileID: 2100000, guid: 9273f2998f01337429491d971ce8de91, type: 2}
+  - {fileID: 2100000, guid: 94fc5bd59218a8b46b20941d07350a11, type: 2}
   pantsObject: {fileID: 7530628980056537716}
   pantsModels:
   - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
   - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
   - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
   - {fileID: 6343735780247800750, guid: fdbcf3a59e1c8254cb2fb237a331a2ed, type: 3}
+  - {fileID: 5999353034820508721, guid: 519f92b9484311d47a5c769788708bb6, type: 3}
+  - {fileID: -2469502947391117097, guid: a3be09df36f3b0f4b8583d19185e68c2, type: 3}
   pantsMaterials:
   - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
   - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
   - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
   - {fileID: 2100000, guid: 1f16ea9e32e548b42bd5fc717e7599b1, type: 2}
+  - {fileID: 2100000, guid: e2676895d190a3049bff8bbd697472ad, type: 2}
+  - {fileID: 2100000, guid: 3f7f9f41d1346c94fa5015723643a46d, type: 2}
 --- !u!1 &5259488574847259791
 GameObject:
   m_ObjectHideFlags: 0
