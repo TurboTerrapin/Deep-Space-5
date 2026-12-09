@@ -29,7 +29,7 @@ public class CustomizeCharacterMenu : MonoBehaviour
     private static string[] CLOTHING_OPTION_NAMES = { "Blue Officer Uniform", "Purple Officer Uniform", "Orange Officer Uniform", "Green Officer Uniform", "Blue Cadet Uniform", "Purple Cadet Uniform", "Red Cadet Uniform", "Green Cadet Uniform", "Captain Uniform", "Admiral Uniform" };
     private static int[] CLOTHING_OPTION_UNLOCK_INDEXES = { -1, -1, -1, -1, 0, 0, 0, 0, 1, 2 };
     private static string[] CLOTHING_OPTION_UNLOCK_MESSAGES = { "REACH DEEP SPACE FIVE", "BEAT 50 SCENARIOS", "BEAT EVERY SCENARIO AT LEAST ONCE" };
-    public static Color[] CLOTHING_OPTION_CORRESPONDING_COLORS = { ReferenceAssistor.COLOR_OPTIONS[0], ReferenceAssistor.COLOR_OPTIONS[1], ReferenceAssistor.COLOR_OPTIONS[2], ReferenceAssistor.COLOR_OPTIONS[3], new Color(0f, 0.52f, 1f), new Color(0.87f, 0f, 0.96f), new Color(1f, 0.16f, 0f), new Color(0.31f, 1f, 0.31f), Color.white, new Color(0.77f, 0.7f, 0.15f) };
+    public static Color[] CLOTHING_OPTION_CORRESPONDING_COLORS = { ReferenceAssistor.COLOR_OPTIONS[0], ReferenceAssistor.COLOR_OPTIONS[1], ReferenceAssistor.COLOR_OPTIONS[2], ReferenceAssistor.COLOR_OPTIONS[3], new Color(0.0f, 0.52f, 1.0f), new Color(0.87f, 0.0f, 0.96f), new Color(1.0f, 0.16f, 0.0f), new Color(0.31f, 1.0f, 0.31f), Color.white, new Color(0.77f, 0.7f, 0.15f) };
     private static string[] FIRST_NAMES = { "Morgan", "Charlie", "Taylor", "Cameron", "Alex", "Jamie", "Robin", "Elliott", "Jordan", "Griffin" };
     private static string[] LAST_NAMES = { "Gregory", "Parsons", "Brannon", "Smith", "Johnson", "Miller", "Anderson", "Kirk", "Chambers", "Allen", "Stewart", "Murphy", "Morgan", "Gehring", "Murray", "Ford", "Simpson", "Porter", "Hansen", "Carroll", "Matthews", "Greene", "Davidson", "Horton", "Meyer", "Morton", "Flowers", "Huffman", "Moon", "McCoy", "Madden", "Raleigh", "Crawford" };
     private static string[] HAIR_OPTIONS = { "Bald", "Short", "Medium", "Long" };
@@ -82,9 +82,9 @@ public class CustomizeCharacterMenu : MonoBehaviour
 
     private void Awake()
     {
-        //UnlockCadetUniforms()
-        //UnlockCaptainUniform()
-        //UnlockAdmiralUniform()
+        //UnlockCadetClothingOptions();
+        //UnlockCaptainClothingOption();
+        //UnlockAdmiralClothingOption();
         //DeleteCharacterSaveData();
 
         // Input checks
