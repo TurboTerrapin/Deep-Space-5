@@ -1,8 +1,9 @@
 /*
     EndSequenceManager.cs
     - Used to handle things that pertain to the ending sequence of visiting Deep Space Five
+    - Unlocks special clothing options
     Contributor(s): Jake Schott
-    Last Updated: 11/25/2026
+    Last Updated: 12/9/2026
 */
 
 using System.Collections;
@@ -128,6 +129,9 @@ public class EndSequenceManager : NetworkBehaviour, IInteractable
     //called by PlayerManager.endTransitionRPC()
     public void startEndSequence()
     {
+        //unlock clothing options
+        CustomizeCharacterMenu.UnlockCadetClothingOptions();
+
         StartCoroutine(endSequenceIntro());
     }
 

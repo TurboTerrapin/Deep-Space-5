@@ -62,7 +62,7 @@ public class WallProbeController : MonoBehaviour
             {
                 if (probe == active_probes[i].probe_num)
                 {
-                    Debug.Log("Probe " + probe + " is already active");
+                    //Debug.Log("Probe " + probe + " is already active");
                     found = true;
                     continue;
                 }
@@ -82,7 +82,7 @@ public class WallProbeController : MonoBehaviour
 
         if(spline_choices.Count <=0)
         {
-            Debug.Log("All repair spots are filled");
+            //Debug.Log("All repair spots are filled");
             timer_max = MAX_TIMER_LENGTH;
             return;
         }

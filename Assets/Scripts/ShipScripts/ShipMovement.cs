@@ -322,13 +322,13 @@ public class ShipMovement : NetworkBehaviour
         }
 
         // Lateral movement
-        if (currentImpulseSpeed != 0.0f || currentHorizontalSpeed != 0.0f)
+        if (currentImpulseSpeed != 0.0f || currentHorizontalSpeed != 0.0f || sublightBurstFactor != 0.0f)
         {
             LateralMovementRPC(worldRoot.transform.position);
         }
 
         // Any movement at all
-        if (currentImpulseSpeed != 0.0f || currentVerticalSpeed != 0.0f || currentHorizontalSpeed != 0.0f)
+        if (currentVelocity != Vector3.zero)
         {
             // Update probe (if it exists)
             if (probeController.getProbe() != null)

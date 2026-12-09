@@ -404193,7 +404193,7 @@ AudioSource:
   m_Resource: {fileID: 8300000, guid: efba0938197d958458c076df08b979fe, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0.1
-  m_Pitch: 1
+  m_Pitch: 0.98
   Loop: 0
   Mute: 0
   Spatialize: 0
@@ -421151,6 +421151,7 @@ MonoBehaviour:
   HintsToggle: {fileID: 1205258745}
   HintsLabel: {fileID: 597659244}
   HintsGroup: {fileID: 1205258744}
+  myVoiceChat: {fileID: 0}
 --- !u!114 &1593583447
 MonoBehaviour:
   m_ObjectHideFlags: 0

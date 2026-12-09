@@ -159,6 +159,27 @@ public class LogMenuController : MonoBehaviour
             PlayerLogDataList[index].HasEncountered = true;
             PlayerLogDataList[index].TimesBeaten++;
             SaveLogData();
+
+            // Check for clothing unlocks
+            int totalScenariosBeaten = 0;
+            bool everyScenarioBeaten = true;
+            foreach (PlayerLogData pld in PlayerLogDataList)
+            {
+                totalScenariosBeaten += pld.TimesBeaten;
+                everyScenarioBeaten = (everyScenarioBeaten && (pld.TimesBeaten > 0));
+            }
+
+            // Check for captain mode
+            if (totalScenariosBeaten >= 50)
+            {
+                CustomizeCharacterMenu.UnlockCaptainClothingOption();
+            }
+
+            // Check if every scenario has been beaten at least once
+            if (everyScenarioBeaten == true)
+            {
+                CustomizeCharacterMenu.UnlockAdmiralClothingOption();
+            }
         }
     }
 
