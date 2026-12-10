@@ -104,7 +104,7 @@ public class AuxiliaryPower : NetworkBehaviour, IControllable, IIKTargetable
         }
 
         //set lever to default position
-        auxiliary_power_lever.transform.localRotation = Quaternion.Euler(-84.0f, -45.0f, 90.0f);
+        auxiliary_power_lever.transform.localRotation = Quaternion.Euler(-75.0f, -45.0f, 90.0f);
 
         //turn blue
         auxiliary_power_available_label.SetText("AUXILIARY\nAVAILABLE");
@@ -201,7 +201,7 @@ public class AuxiliaryPower : NetworkBehaviour, IControllable, IIKTargetable
         {
             anim_time = Mathf.Max(0.0f, anim_time - Time.deltaTime);
 
-            auxiliary_power_lever.transform.localRotation = Quaternion.Euler(Mathf.Lerp(-34.0f, -84.0f, anim_time / LEVER_PULL_TIME), -45.0f, 90.0f);
+            auxiliary_power_lever.transform.localRotation = Quaternion.Euler(Mathf.Lerp(-34.0f, -75.0f, anim_time / LEVER_PULL_TIME), -45.0f, 90.0f);
 
             yield return null;
         }

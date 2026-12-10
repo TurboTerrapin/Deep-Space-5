@@ -263,11 +263,12 @@ public class EnergyPattern : NetworkBehaviour, IControllable, IPowerable, IIKTar
     IEnumerator alertFlasher()
     {
         float elapsed_time = 0.0f;
+        SpriteRenderer indicator = enabled_indicator.GetComponent<SpriteRenderer>();
         while (true)
         {
             elapsed_time += Time.deltaTime * ENABLED_BLINKER_REFRESH;
             float a = Mathf.Lerp(0.2f, 1.0f, Mathf.PingPong(elapsed_time, 1.0f));
-            enabled_indicator.GetComponent<SpriteRenderer>().color = new Color(1.0f, 0.47f, 0.0f, a);
+            indicator.color = new Color(1.0f, 0.47f, 0.0f, a);
 
             yield return null;
         }

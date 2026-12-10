@@ -144,17 +144,17 @@ public class IntroPrimaryScript : PrimaryScript
         onShiftChange();
     }
 
-    protected override HUDInfo checkRayTarget()
+    protected override HUDInfo checkRayTarget(float distance_to_target)
     {
         current_controllable = ReferenceAssistor.Instance.module_handlers[curr_seat].GetComponent(current_ray_target.transform.GetChild(0).name) as IControllable;
         current_describable = ReferenceAssistor.Instance.module_handlers[curr_seat].GetComponent(current_ray_target.transform.GetChild(0).name) as IDescribable;
 
         HUDInfo temp_info = null;
-        if (current_controllable != null) //IControllable
+        if (current_controllable != null && distance_to_target < CONTROL_RANGE) //IControllable
         {
             temp_info = current_controllable.getHUDinfo(current_ray_target.gameObject);
         }
-        else //IDescribable
+        else if (current_describable != null) //IDescribable
         {
             temp_info = current_describable.getHUDinfo(current_ray_target.gameObject);
         }

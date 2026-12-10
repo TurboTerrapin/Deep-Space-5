@@ -16,6 +16,7 @@ public class SpatialCompositionAnalyzer : NetworkBehaviour, IPowerable, IDescrib
     //CLASS CONSTANTS
     private static float RESET_TIMER = 10.0f; //seconds
     private static float PARTICLE_ROTATION_SPEED = 25.0f;
+    private static float ENABLED_BLINKER_REFRESH = 2.0f;
     private static List<int> DEFAULT_MOLECULE_QUANTITIES = new List<int>() { 49 };
     private static List<int> DEFAULT_MOLECULES = new List<int>() { 0 };
     private static List<int> DEFAULT_MOLECULE_COLORS = new List<int>() { 0 };
@@ -58,6 +59,7 @@ public class SpatialCompositionAnalyzer : NetworkBehaviour, IPowerable, IDescrib
     private List<int> molecule_colors = new List<int>(); //corresponds by index to current_molecules
     private List<HUDInfo> corresponding_infos = new List<HUDInfo>();
     private Coroutine reset_bar_coroutine = null;
+    private Coroutine alert_flasher_coroutine = null;
 
     private void Start()
     {
@@ -104,6 +106,12 @@ public class SpatialCompositionAnalyzer : NetworkBehaviour, IPowerable, IDescrib
         }
     }
 
+    private void setIndicatorColors(Color c)
+    {
+        notifier.GetComponent<SpriteRenderer>().color = c;
+        reset_bar.GetComponent<UnityEngine.UI.Image>().color = c;
+    }
+
     //sets SCA to whatever is in DEFAULT_MOLECULES and DEFAULT_MOLECULE_QUANTITIES
     public void resetToDefault()
     {
@@ -125,6 +133,13 @@ public class SpatialCompositionAnalyzer : NetworkBehaviour, IPowerable, IDescrib
             reset_bar_coroutine = null;
         }
 
+        if (alert_flasher_coroutine != null)
+        {
+            StopCoroutine(alert_flasher_coroutine);
+            alert_flasher_coroutine = null;
+        }
+        setIndicatorColors(ReferenceAssistor.COLOR_OPTIONS[0]);
+
         if (NetworkManager.Singleton.IsHost == true && is_powered == true)
         {
             generateNewMolecules(false);
@@ -137,8 +152,13 @@ public class SpatialCompositionAnalyzer : NetworkBehaviour, IPowerable, IDescrib
         //play notification if necessary
         if (notification_necessary == true)
         {
-            ReferenceAssistor.Instance.audio_manager.AddNotification(0, SCA_notification);
             notification_necessary = false;
+            ReferenceAssistor.Instance.audio_manager.AddNotification(0, SCA_notification);
+            if (alert_flasher_coroutine == null)
+            {
+                alert_flasher_coroutine = StartCoroutine(alertFlasher());
+            }
+            setIndicatorColors(ReferenceAssistor.COLOR_OPTIONS[2]);
         }
 
         //hide existing molecules
@@ -256,6 +276,21 @@ public class SpatialCompositionAnalyzer : NetworkBehaviour, IPowerable, IDescrib
         if (NetworkManager.Singleton.IsHost == true)
         {
             generateNewMolecules(notification_necessary);
+        }
+    }
+
+    //flashes the orange blinker
+    IEnumerator alertFlasher()
+    {
+        float elapsed_time = 0.0f;
+        SpriteRenderer enabled_indicator = notifier.GetComponent<SpriteRenderer>();
+        while (true)
+        {
+            elapsed_time += Time.deltaTime * ENABLED_BLINKER_REFRESH;
+            float a = Mathf.Lerp(0.2f, 1.0f, Mathf.PingPong(elapsed_time, 1.0f));
+            enabled_indicator.color = new Color(1.0f, 0.47f, 0.0f, a);
+
+            yield return null;
         }
     }
 

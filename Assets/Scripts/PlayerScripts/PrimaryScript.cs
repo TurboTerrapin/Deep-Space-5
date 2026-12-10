@@ -7,7 +7,7 @@
     - Handles transmitting IK targets for hand movement animations
     - Handles pausing and unpausing
     Contributor(s): Jake Schott, John Aylward
-    Last Updated: 12/5/2026
+    Last Updated: 12/9/2026
 */
 
 using System.Collections;
@@ -19,7 +19,8 @@ using UnityEngine.SceneManagement;
 public abstract class PrimaryScript : MonoBehaviour
 {
     //CLASS CONSTANTS
-    protected static float RAYCAST_RANGE = 0.7f;
+    protected static float RAYCAST_RANGE = 2.5f;
+    protected static float CONTROL_RANGE = 0.7f; //can only interact with controls that are this close
 
     //GAME OBJECTS
     public Sprite button_rounded_edge;
@@ -34,6 +35,7 @@ public abstract class PrimaryScript : MonoBehaviour
     protected GameObject pause_settings_menu;
     protected GameObject pause_confirm_quit_menu;
 
+    protected SecondaryScript secondary_script;
     protected Camera plr_camera; //player's camera
     protected GameObject player_prefab; //corresponding "bean"
 
@@ -41,7 +43,7 @@ public abstract class PrimaryScript : MonoBehaviour
 
     //CLASS VARIABLES
     protected HUDInfo current_info;
-    protected GameObject current_ray_target = null;
+    protected Collider current_ray_target = null;
     protected IControllable current_controllable = null;
     protected IDescribable current_describable = null;
     protected bool control_update_flag = false;
@@ -60,7 +62,7 @@ public abstract class PrimaryScript : MonoBehaviour
 
     //INPUT INFO
     public static List<KeyCode[]> input_options = new List<KeyCode[]>{
-        new KeyCode[] {KeyCode.W, KeyCode.UpArrow}, //0 (first argument is displayed, others are not(
+        new KeyCode[] {KeyCode.W, KeyCode.UpArrow}, //0 (first argument is displayed, others are not)
         new KeyCode[] {KeyCode.A, KeyCode.LeftArrow}, //1
         new KeyCode[] {KeyCode.S, KeyCode.DownArrow}, //2
         new KeyCode[] {KeyCode.D, KeyCode.RightArrow}, //3
@@ -106,6 +108,7 @@ public abstract class PrimaryScript : MonoBehaviour
 
     protected void Awake()
     {
+        secondary_script = GetComponent<SecondaryScript>();
         player_UI_canvas = gameObject;
         cursor = player_UI_canvas.transform.GetChild(0).gameObject;
         primary_info = player_UI_canvas.transform.GetChild(1).gameObject;
@@ -131,7 +134,7 @@ public abstract class PrimaryScript : MonoBehaviour
     public abstract void onShiftChange();
 
     //handles checking whatever is currently detected by raycast
-    protected abstract HUDInfo checkRayTarget();
+    protected abstract HUDInfo checkRayTarget(float distance_to_target);
 
     //returns seat index of closest seat or -1 if none
     protected abstract int getClosestSeat();
@@ -180,7 +183,7 @@ public abstract class PrimaryScript : MonoBehaviour
         activate();
         if (hints_setting == true && HUD_setting < 2 && SceneManager.GetActiveScene().name.CompareTo("IntroSequence") != 0)
         {
-            GetComponent<SecondaryScript>().displayPopupNotification(0);
+            secondary_script.displayPopupNotification(0);
         }
     }
 
@@ -224,6 +227,12 @@ public abstract class PrimaryScript : MonoBehaviour
             if (HUD_setting == 2) //if minimized list
             {
                 frame = minimized_view.transform.GetChild(1).gameObject;
+            }
+
+            //do nothing if no info
+            if (current_info == null)
+            {
+                return;
             }
 
             //initialize background/title/border visual if default or essential view
@@ -280,7 +289,7 @@ public abstract class PrimaryScript : MonoBehaviour
             default_view.SetActive(HUD_setting < 2); //default
             minimized_view.SetActive(HUD_setting == 2); //minimized
             control_update_flag = true; //forces an update
-            GetComponent<SecondaryScript>().updateSecondaryInfoConfiguration(HUD_setting);
+            secondary_script.updateSecondaryInfoConfiguration(HUD_setting);
         }
     }
 
@@ -340,8 +349,8 @@ public abstract class PrimaryScript : MonoBehaviour
         pause_default_menu.SetActive(true);
         pause_settings_menu.SetActive(false);
         pause_controls_menu.SetActive(false);
-        GetComponent<SecondaryScript>().checkStationFunctionsInput(true);
-        GetComponent<SecondaryScript>().setSecondaryInfoVisibility(false);
+        secondary_script.checkStationFunctionsInput(true);
+        secondary_script.setSecondaryInfoVisibility(false);
         paused = true;
         cursor.SetActive(false);
     }
@@ -354,11 +363,11 @@ public abstract class PrimaryScript : MonoBehaviour
         pause_settings_menu.SetActive(false);
         pause_controls_menu.SetActive(false);
         pause_confirm_quit_menu.SetActive(false);
-        GetComponent<SecondaryScript>().setSecondaryInfoVisibility(is_active && HUD_setting < 2);
-        GetComponent<SecondaryScript>().setPermanentOverlayVisibility(is_active && HUD_setting == 0);
-        GetComponent<SecondaryScript>().setSittingOverlayVisibility(is_active && is_sitting && control_check_coroutine != null && HUD_setting == 0);
+        secondary_script.setSecondaryInfoVisibility(is_active && HUD_setting < 2);
+        secondary_script.setPermanentOverlayVisibility(is_active && HUD_setting == 0);
+        secondary_script.setSittingOverlayVisibility(is_active && is_sitting && control_check_coroutine != null && HUD_setting == 0);
         paused = false;
-        cursor.SetActive(is_active && plr_camera != null && plr_camera.gameObject.activeInHierarchy && HUD_setting != 4 && !GetComponent<SecondaryScript>().isDisplayingPopupNotification());
+        cursor.SetActive(is_active && plr_camera != null && plr_camera.gameObject.activeInHierarchy && HUD_setting != 4 && !secondary_script.isDisplayingPopupNotification());
     }
 
     public void activate()
@@ -375,8 +384,8 @@ public abstract class PrimaryScript : MonoBehaviour
     {
         is_active = false;
         can_pause = allow_pausing;
-        GetComponent<SecondaryScript>().setSecondaryInfoVisibility(false);
-        GetComponent<SecondaryScript>().checkStationFunctionsInput(true);
+        secondary_script.setSecondaryInfoVisibility(false);
+        secondary_script.checkStationFunctionsInput(true);
         if (allow_pausing == false && paused == true)
         {
             unpause();
@@ -421,11 +430,11 @@ public abstract class PrimaryScript : MonoBehaviour
     {
         if (current_ray_target == null || !current_ray_target.name.Contains("manual_options") || HUD_setting > 1)
         {
-            GetComponent<SecondaryScript>().updateInfoOverlayOffset(0.0f);
+            secondary_script.updateInfoOverlayOffset(0.0f);
         }
         else
         {
-            GetComponent<SecondaryScript>().updateInfoOverlayOffset(120.0f);
+            secondary_script.updateInfoOverlayOffset(120.0f);
         }
     }
 
@@ -468,7 +477,7 @@ public abstract class PrimaryScript : MonoBehaviour
     //called by interactablesCheck()
     protected void checkForInteractables()
     {
-        if (!paused && is_active && player_prefab != null && !GetComponent<SecondaryScript>().isDisplayingPopupNotification())
+        if (!paused && is_active && player_prefab != null && !secondary_script.isDisplayingPopupNotification())
         {
             int closest_seat = getClosestSeat();
             if (closest_seat >= 0) //can sit
@@ -529,7 +538,7 @@ public abstract class PrimaryScript : MonoBehaviour
         my_animation_controller.setIKRightArm(true);
         resetIK();
 
-        GetComponent<SecondaryScript>().setSittingOverlayVisibility(HUD_setting == 0);
+        secondary_script.setSittingOverlayVisibility(HUD_setting == 0);
 
         ray_target_check_coroutine = StartCoroutine(rayCheck());
         control_check_coroutine = StartCoroutine(controlCheck());
@@ -562,8 +571,8 @@ public abstract class PrimaryScript : MonoBehaviour
         updateInfoOverlayOffset();
 
         primary_info.SetActive(false);
-        GetComponent<SecondaryScript>().setSittingOverlayVisibility(false);
-        GetComponent<SecondaryScript>().setSittingRightSideVisibility(false);
+        secondary_script.setSittingOverlayVisibility(false);
+        secondary_script.setSittingRightSideVisibility(false);
 
         resetButtons();
         onSittingChange();
@@ -577,7 +586,7 @@ public abstract class PrimaryScript : MonoBehaviour
     {
         if (current_controllable != null) //IControllable, move hand
         {
-            bool looking_left = objectIsLeftOfPlayer(current_ray_target);
+            bool looking_left = objectIsLeftOfPlayer(current_ray_target.gameObject);
 
             IIKTargetable target_IK = current_controllable as IIKTargetable;
             if (target_IK != null)
@@ -663,7 +672,7 @@ public abstract class PrimaryScript : MonoBehaviour
                 {
                     if (current_ray_target == null || current_ray_target.name.CompareTo(hit.collider.gameObject.name) != 0)
                     {
-                        current_ray_target = hit.collider.gameObject;
+                        current_ray_target = hit.collider;
                         control_update_flag = true;
                     }
                     cooldown = 0.0f;
@@ -746,13 +755,9 @@ public abstract class PrimaryScript : MonoBehaviour
                 //----------------------------------------------------CHECK FOR RAYTARGETS------------------------------------------------------
                 if (current_ray_target != null) //check if raycast hit something
                 {
-                    //---------------------------------------------------HANDLE UI----------------------------------------------------------
-                    HUDInfo temp_info = checkRayTarget();
-
                     //check if current HUDInfo is different from RayTarget HUDInfo
                     if (control_update_flag == true)
                     {
-                        control_update_flag = false;
                         if (current_info != null && current_info.numOptions() > 0)
                         {
                             foreach (Button b in current_info.getButtons())
@@ -760,90 +765,98 @@ public abstract class PrimaryScript : MonoBehaviour
                                 b.updateVisibility(false); //disconnect old buttons from visual updates
                             }
                         }
+
+                        HUDInfo temp_info = checkRayTarget(Vector3.Distance(plr_camera.transform.position, current_ray_target.ClosestPoint(plr_camera.transform.position)));
                         current_info = temp_info;
-                        if (HUD_setting < 3) //default or minimized
+                        
+                        if (current_info != null)
                         {
-                            initializePrimaryInfo();
-                        }
-                        updateCursorMode();
-                        updateInfoOverlayOffset();
-                        GetComponent<SecondaryScript>().updateSecondaryControlInformation(temp_info);
-                    }
-                    else
-                    {
-                        if (HUD_setting < 3) //default or minimized
-                        {
-                            updateButtons(temp_info);
-                        }
-                    }
-
-                    //handle info showing/hiding
-                    if (temp_info.hasInfo() == true)
-                    {
-                        //check if trying to show/hide info with tab key
-                        if (UnityEngine.Input.GetKeyDown(KeyCode.Tab) && HUD_setting == 0)
-                        {
-                            GetComponent<SecondaryScript>().toggleControlInformationVisibility(temp_info);
-                        }
-                    }
-
-                    //handle power consumption for power-consuming controls
-                    if (temp_info.getConsumesPower() == true)
-                    {
-                        GetComponent<SecondaryScript>().updatePowerConsumption(temp_info);
-                    }
-
-                    //---------------------------------------------------HANDLE IK--------------------------------------------------------------
-                    updateIK();
-
-                    //---------------------------------------------------HANDLE INPUTS----------------------------------------------------------
-                    List<KeyCode> current_inputs = new List<KeyCode>(); //get all inputted keys
-                    for (int b = 0; b < current_info.numOptions(); b++)
-                    {
-                        Button curr_button = current_info.getButtons()[b];
-                        bool pressed = false;
-                        for (int i = 0; i < input_options[curr_button.getControlIndex()].Length; i++)
-                        {
-                            if (curr_button.getTogglable() == false)
+                            control_update_flag = false;
+                            if (HUD_setting < 3) //default or minimized
                             {
-                                if (UnityEngine.Input.GetKey(input_options[curr_button.getControlIndex()][i])) //GetKey
+                                initializePrimaryInfo();
+                            }
+                            updateCursorMode();
+                            updateInfoOverlayOffset();
+                            secondary_script.updateSecondaryControlInformation(current_info);
+                        }
+                    }
+                    else if (current_info != null && HUD_setting < 3) //default or minimized
+                    {
+                        updateButtons(current_info);
+                    }
+
+                    //only if update if info exists
+                    if (current_info != null)
+                    {
+                        //handle info showing/hiding
+                        if (current_info.hasInfo() == true)
+                        {
+                            //check if trying to show/hide info with tab key
+                            if (UnityEngine.Input.GetKeyDown(KeyCode.Tab) && HUD_setting == 0)
+                            {
+                                secondary_script.toggleControlInformationVisibility(current_info);
+                            }
+                        }
+
+                        //handle power consumption for power-consuming controls
+                        if (current_info.getConsumesPower() == true)
+                        {
+                            secondary_script.updatePowerConsumption(current_info);
+                        }
+
+                        //---------------------------------------------------HANDLE IK--------------------------------------------------------------
+                        updateIK();
+
+                        //---------------------------------------------------HANDLE INPUTS----------------------------------------------------------
+                        List<KeyCode> current_inputs = new List<KeyCode>(); //get all inputted keys
+                        for (int b = 0; b < current_info.numOptions(); b++)
+                        {
+                            Button curr_button = current_info.getButtons()[b];
+                            bool pressed = false;
+                            for (int i = 0; i < input_options[curr_button.getControlIndex()].Length; i++)
+                            {
+                                if (curr_button.getTogglable() == false)
                                 {
-                                    pressed = true;
+                                    if (UnityEngine.Input.GetKey(input_options[curr_button.getControlIndex()][i])) //GetKey
+                                    {
+                                        pressed = true;
+                                    }
+                                }
+                                else
+                                {
+                                    if (UnityEngine.Input.GetKeyDown(input_options[curr_button.getControlIndex()][i])) //GetKeyDown
+                                    {
+                                        pressed = true;
+                                    }
+                                }
+                                if (pressed == true)
+                                {
+                                    current_inputs.Add(input_options[curr_button.getControlIndex()][i]);
+                                    curr_button.highlight(Time.deltaTime);
+                                    break;
                                 }
                             }
-                            else
+                            if (pressed == false)
                             {
-                                if (UnityEngine.Input.GetKeyDown(input_options[curr_button.getControlIndex()][i])) //GetKeyDown
-                                {
-                                    pressed = true;
-                                }
-                            }
-                            if (pressed == true)
-                            {
-                                current_inputs.Add(input_options[curr_button.getControlIndex()][i]);
-                                curr_button.highlight(Time.deltaTime);
-                                break;
+                                curr_button.darken(Time.deltaTime);
                             }
                         }
-                        if (pressed == false)
-                        {
-                            curr_button.darken(Time.deltaTime);
-                        }
-                    }
 
-                    //-------------------------------------------FINAL ADJUSTMENTS--------------------------------------------------------------
-                    primary_info.SetActive(true); //show UI indicator
-                    GetComponent<SecondaryScript>().setSittingOverlayVisibility(HUD_setting == 0);
-                    float dt = Mathf.Min(Time.deltaTime, 1.0f / 30.0f);
-                    if (current_controllable != null)
-                    {
-                        current_controllable.handleInputs(current_inputs, current_ray_target, dt, currentSeat()); //call when all inputs have been checked
+                        //-------------------------------------------FINAL ADJUSTMENTS--------------------------------------------------------------
+                        primary_info.SetActive(true); //show UI indicator
+                        secondary_script.setSittingOverlayVisibility(HUD_setting == 0);
+                        float dt = Mathf.Min(Time.deltaTime, 1.0f / 30.0f);
+                        if (current_controllable != null)
+                        {
+                            current_controllable.handleInputs(current_inputs, current_ray_target.gameObject, dt, currentSeat()); //call when all inputs have been checked
+                        }
+                        return;
                     }
-                    return;
                 }
             }
 
-            GetComponent<SecondaryScript>().setSittingRightSideVisibility(false);
+            secondary_script.setSittingRightSideVisibility(false);
             primary_info.SetActive(false); //hide UI indicator if not looking at a control
             resetIK();
             updateCursorMode(true);

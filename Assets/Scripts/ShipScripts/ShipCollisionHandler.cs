@@ -3,7 +3,7 @@
     - Deals with collision impacts
     - Communicates to ShipHealth 
     Contributor(s): Henryk Musial
-    Last Updated: 12/6/2026
+    Last Updated: 12/10/2026
 */
 
 using System.Collections.Generic;
@@ -13,7 +13,7 @@ using Unity.Netcode;
 public class ShipCollisionHandler : MonoBehaviour
 {
     //CLASS CONSTANTS
-    private static float COLLISION_DAMAGE_INFLICTION_PER_CUBIC_METER_AT_MAX_SPEED = 0.05f; //does 25 damage to object if traveling at max speed
+    private static float COLLISION_DAMAGE_INFLICTION_PER_UNIT_OF_MASS_AT_MAX_SPEED = 0.05f; //does 25 damage to object if traveling at max speed
     private static float NOT_FORWARD_SECTION_COLLISION_MODIFIER = 0.5f; //does half as much damage if not the forward section
     private static float SHIP_DAMAGE_RELATIVE_TO_INFLICTED_DAMAGE_MODIFIER = 0.5f; //does half as much damage to ship as it does to the collision object
 
@@ -50,28 +50,17 @@ public class ShipCollisionHandler : MonoBehaviour
             return;
         }
 
-        //calculate volume of collision object
-        float volume = 100.0f;
-        if (impactObjectCollider is BoxCollider)
+        //get mass of object
+        Rigidbody impactObjectRigidbody = impactObjectCollider.GetComponent<Rigidbody>();
+        float mass = 1.0f;
+        if (impactObjectRigidbody != null)
         {
-            Vector3 box_dimensions = (impactObjectCollider as BoxCollider).size;
-            volume = (box_dimensions.x * box_dimensions.y * box_dimensions.z);
-        }
-        else if (impactObjectCollider is SphereCollider)
-        {
-            float sphere_radius = (impactObjectCollider as SphereCollider).radius;
-            volume = (4.0f / 3.0f) * (sphere_radius * sphere_radius * sphere_radius) * Mathf.PI;
-        }
-        else if (impactObjectCollider is CapsuleCollider)
-        {
-            CapsuleCollider capsuleCollider = impactObjectCollider as CapsuleCollider;
-            volume = ((Mathf.PI * capsuleCollider.radius * capsuleCollider.radius) * capsuleCollider.height);
-            volume += (4.0f / 3.0f) * (capsuleCollider.radius * capsuleCollider.radius * capsuleCollider.radius);
+            mass = impactObjectRigidbody.mass;
         }
 
         //calculate damage based on ship speed and collider volume
         float ship_speed_relative_to_max = Mathf.Max((impulseThrottle.getCurrentImpulse() * engineCoolantSupply.getMaxImpulseSpeedBasedOnEngineTemperature()), Mathf.Ceil(sublightBurst.getSublightBurstFactor()));
-        float damage_to_deal = (ship_speed_relative_to_max * volume * COLLISION_DAMAGE_INFLICTION_PER_CUBIC_METER_AT_MAX_SPEED);
+        float damage_to_deal = (ship_speed_relative_to_max * mass * COLLISION_DAMAGE_INFLICTION_PER_UNIT_OF_MASS_AT_MAX_SPEED);
         if (damage_to_deal <= 0.0f)
         {
             return;

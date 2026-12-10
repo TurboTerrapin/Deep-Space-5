@@ -3,7 +3,7 @@
     - Handles inertial dampener
     - When enabled, increase acceleration rates for thrusters and impulse throttle
     Contributor(s): Jake Schott
-    Last Updated: 8/25/2026
+    Last Updated: 12/10/2026
 */
 
 using System.Collections;
@@ -25,6 +25,7 @@ public class InertialDampener : NetworkBehaviour, IControllable, IPowerable, IIK
 
     public GameObject dampener_switch;
     public GameObject dampener_display;
+    private UnityEngine.UI.Image[] fill_bars = new UnityEngine.UI.Image[2];
 
     private bool is_powered = false;
     private Coroutine power_loss_coroutine = null;
@@ -46,6 +47,9 @@ public class InertialDampener : NetworkBehaviour, IControllable, IPowerable, IIK
 
     private void Start()
     {
+        fill_bars[0] = dampener_display.transform.GetChild(0).GetComponent<UnityEngine.UI.Image>();
+        fill_bars[1] = dampener_display.transform.GetChild(1).GetComponent<UnityEngine.UI.Image>();
+
         hud_info = new HUDInfo(CONTROL_NAME, MAX_POWER_CONSUMPTION);
         BUTTONS.Add(new Button(CONTROL_DESCS[0], CONTROL_INDEXES[0], false, true));
         hud_info.setButtons(BUTTONS);
@@ -56,26 +60,32 @@ public class InertialDampener : NetworkBehaviour, IControllable, IPowerable, IIK
     {
         return hud_info;
     }
+
     public Transform getIKTarget(GameObject current_target)
     {
         return IK_target.transform;
     }
+
     public AnimatorHandler.HandInteractionType getHandInteractionType()
     {
         return hand_interaction_type;
     }
+
     public float getHandPose()
     {
         return hand_pose;
     }
+
     public bool getRightHandFlip()
     {
         return does_right_hand_flip;
     }
+
     public Vector3 getRightHandOffset()
     {
         return right_hand_offset;
     }
+
     public float getLerpSpeed()
     {
         return lerp_speed;
@@ -98,6 +108,12 @@ public class InertialDampener : NetworkBehaviour, IControllable, IPowerable, IIK
         GetComponent<VerticalThrusters>().adjustInertialDampenerModifier(modifier);
     }
 
+    private void setFillBarBackgroundColor(Color c)
+    {
+        fill_bars[0].transform.GetChild(0).GetComponent<UnityEngine.UI.RawImage>().color = c;
+        fill_bars[1].transform.GetChild(0).GetComponent<UnityEngine.UI.RawImage>().color = c;
+    }
+
     IEnumerator switchDampener(bool to_switch_to)
     {
         float starting_switch_rotation = dampener_switch.transform.localRotation.eulerAngles.z;
@@ -105,9 +121,9 @@ public class InertialDampener : NetworkBehaviour, IControllable, IPowerable, IIK
 
         dampener_is_enabled = to_switch_to;
 
-
         if (to_switch_to == true)
         {
+            setFillBarBackgroundColor(new Color(0.0f, 0.84f, 1.0f, 0.04f));
             desired_switch_rotation = 180.0f;
             ReferenceAssistor.Instance.power_manager.controlPowerChange(0, this.GetType().Name, MAX_POWER_CONSUMPTION);
             hud_info.setPowerConsumption(MAX_POWER_CONSUMPTION);
@@ -134,8 +150,8 @@ public class InertialDampener : NetworkBehaviour, IControllable, IPowerable, IIK
                 Quaternion.Euler(-113.0f, 0.0f, Mathf.Lerp(starting_switch_rotation, desired_switch_rotation, 1.0f - (anim_time / SWITCH_TIME)));
 
             //adjust fill bars
-            dampener_display.transform.GetChild(0).GetComponent<UnityEngine.UI.Image>().fillAmount = dampener_enabled_percentage;
-            dampener_display.transform.GetChild(1).GetComponent<UnityEngine.UI.Image>().fillAmount = dampener_enabled_percentage;
+            fill_bars[0].fillAmount = dampener_enabled_percentage;
+            fill_bars[1].fillAmount = dampener_enabled_percentage;
 
             yield return null;
         }
@@ -148,6 +164,7 @@ public class InertialDampener : NetworkBehaviour, IControllable, IPowerable, IIK
         }
         else
         {
+            setFillBarBackgroundColor(new Color(1.0f, 1.0f, 1.0f, 0.04f));
             BUTTONS[0].updateDesc(CONTROL_DESCS[0]);
         }
 
@@ -208,8 +225,9 @@ public class InertialDampener : NetworkBehaviour, IControllable, IPowerable, IIK
             StopCoroutine(dampener_switch_coroutine);
             dampener_switch_coroutine = null;
         }
-        dampener_display.transform.GetChild(0).GetComponent<UnityEngine.UI.Image>().fillAmount = 0.0f;
-        dampener_display.transform.GetChild(1).GetComponent<UnityEngine.UI.Image>().fillAmount = 0.0f;
+        fill_bars[0].fillAmount = 0.0f;
+        fill_bars[1].fillAmount = 0.0f;
+        setFillBarBackgroundColor(new Color(1.0f, 1.0f, 1.0f, 0.04f));
         dampener_is_enabled = false;
         dampener_enabled_percentage = 0.0f;
         BUTTONS[0].updateDesc(CONTROL_DESCS[0]);

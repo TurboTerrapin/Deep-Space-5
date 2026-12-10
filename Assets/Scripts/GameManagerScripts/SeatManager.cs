@@ -25,7 +25,7 @@ public class SeatManager : NetworkBehaviour
     public static Vector2[][] SEAT_COORDINATES = new Vector2[4][]{
         new Vector2[]{ new Vector2(-0.92f, 0.0f), new Vector2(0.0f, 0.0f) }, //pilot seat positions
         new Vector2[]{ new Vector2(0.0f, 0.0f), new Vector2(0.92f, 0.0f) }, //tactician seat positions
-        new Vector2[]{ new Vector2(0.0f, 0.0f), new Vector2(-0.57f, -0.57f), new Vector2(-1.085f, -1.085f), new Vector2(-1.75f, -1.75f), new Vector2(-2.19f, -2.19f)}, //engineer seat positions
+        new Vector2[]{ new Vector2(0.0f, 0.0f), new Vector2(-0.44f, -0.44f), new Vector2(-0.92f, -0.92f), new Vector2(-1.35f, -1.35f), new Vector3(-1.75f, -1.75f), new Vector2(-2.19f, -2.19f)}, //engineer seat positions
         new Vector2[]{} //captain seat positions
     };
     public static Vector2[] SEAT_PUSH_IN_ADJUSTMENTS = new Vector2[] { new Vector2(0.0f, 0.33f), new Vector2(0.0f, 0.33f), new Vector2(0.23f, -0.23f), Vector2.zero }; //pilot, tactician, engineer, captain 

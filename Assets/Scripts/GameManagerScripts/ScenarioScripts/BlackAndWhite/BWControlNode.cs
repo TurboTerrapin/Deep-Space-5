@@ -2,7 +2,7 @@
     BWControlNode.cs
     - Used to control one of the 63 control nodes
     Contributor(s): Jake Schott
-    Last Updated: 12/6/2026
+    Last Updated: 12/10/2026
 */
 
 using Unity.Netcode;

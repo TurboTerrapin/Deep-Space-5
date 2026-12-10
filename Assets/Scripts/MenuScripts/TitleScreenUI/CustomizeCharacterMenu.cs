@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -97,10 +96,10 @@ public class CustomizeCharacterMenu : MonoBehaviour
         SkinToneHexInput.characterLimit = 6;
         SkinToneHexInput.onValidateInput = CheckHexValue;
 
-        FirstNameInput.characterLimit = 10;
+        FirstNameInput.characterLimit = 11;
         FirstNameInput.onValidateInput = CheckName;
 
-        LastNameInput.characterLimit = 10;
+        LastNameInput.characterLimit = 11;
         LastNameInput.onValidateInput = CheckName;
 
         // Listen for when player hits enter, call OnSubmit and pass the hex value to it.

@@ -156,7 +156,7 @@ public class BridgePrimaryScript : PrimaryScript
         onShiftChange();
     }
 
-    protected override HUDInfo checkRayTarget()
+    protected override HUDInfo checkRayTarget(float distance_to_target)
     {
         int script_holder = curr_seat; //0 pilot, 1 tactician, 2 engineer, 3 captain
         if (current_ray_target.transform.childCount > 1)
@@ -167,11 +167,11 @@ public class BridgePrimaryScript : PrimaryScript
         current_describable = ReferenceAssistor.Instance.module_handlers[script_holder].GetComponent(current_ray_target.transform.GetChild(0).name) as IDescribable;
 
         HUDInfo temp_info = null;
-        if (current_controllable != null) //IControllable
+        if (current_controllable != null && distance_to_target < CONTROL_RANGE) //IControllable
         {
             temp_info = current_controllable.getHUDinfo(current_ray_target.gameObject);
         }
-        else //IDescribable
+        else if (current_describable != null) //IDescribable
         {
             temp_info = current_describable.getHUDinfo(current_ray_target.gameObject);
         }
