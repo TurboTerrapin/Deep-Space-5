@@ -3,7 +3,7 @@
     - Handles RPCs that pertain to lobby functions, ex. load initiation, difficulty handling
     - Keeps track of who is actually in and connected in the lobby
     Contributor(s): Jake Schott
-    Last Updated: 11/1/2026
+    Last Updated: 12/13/2026
 */
 
 using UnityEngine;
@@ -20,27 +20,42 @@ public class LobbyHandler : NetworkBehaviour
     public const int DEFAULT_DIFFICULTY = 0; //easy
 
     private int difficulty = -1;
-    private List<ulong> player_steam_ids = new List<ulong>() { 0, 0, 0, 0 };
-    private Dictionary<ulong, ulong> player_client_ids = new Dictionary<ulong, ulong>(); //key client ID, value steam ID
+    Dictionary<ulong, PlayerInfo> player_infos = new Dictionary<ulong, PlayerInfo>(); //key Steam ID, value PlayerInfo
+    private List<PlayerInfo> lobby_lineup = new List<PlayerInfo>();
+    private int join_order_index = 0;
     private Dictionary<ulong, Coroutine> heartbeat_coroutines = new Dictionary<ulong, Coroutine>(); //key client ID, value heartbeat coroutine
-    private List<string> player_names = new List<string>() { "", "", "", "" };
-    private bool[] player_connecteds = new bool[] { false, false, false, false };
+
+    private class PlayerInfo
+    {
+        public int join_order;
+        public ulong steam_id;
+        public ulong client_id;
+        public string steam_name;
+        public int voice_chat_status = 0; //0 = muted, 1 = not talking, 2 = talking
+
+        public PlayerInfo(int jo, ulong s_id, ulong c_id, string s_name)
+        {
+            join_order = jo;
+            steam_id = s_id;
+            client_id = c_id;
+            steam_name = s_name;
+        }
+    }
 
     private void Awake()
     {
         gameObject.name = "LobbyHandler";
         if (NetworkManager.Singleton.IsHost == true || SceneManager.GetActiveScene().name.CompareTo("TrainingEnvironment") == 0)
         {
-            player_steam_ids[0] = SteamClient.SteamId;
-            player_client_ids.Add(0, SteamClient.SteamId);
-            player_names[0] = SteamClient.Name;
-            player_connecteds[0] = false;
+            PlayerInfo host_info = new PlayerInfo(0, SteamClient.SteamId, ulong.MaxValue, SteamClient.Name);
+            player_infos.Add(SteamClient.SteamId, host_info);
+            lobby_lineup.Add(host_info);
         }
         else
         {
-            player_steam_ids[0] = GameNetworkManager.Instance.currentLobby.Value.Owner.Id;
-            player_names[0] = GameNetworkManager.Instance.currentLobby.Value.Owner.Name;
-            player_connecteds[0] = true;
+            PlayerInfo host_info = new PlayerInfo(0, GameNetworkManager.Instance.currentLobby.Value.Owner.Id, 0, GameNetworkManager.Instance.currentLobby.Value.Owner.Name);
+            player_infos.Add(GameNetworkManager.Instance.currentLobby.Value.Owner.Id, host_info);
+            lobby_lineup.Add(host_info);
             heartbeat_coroutines.Add(0, StartCoroutine(heartbeatChecker(0))); //check heartbeats from host
         }
         if (SceneManager.GetActiveScene().name.CompareTo("TrainingEnvironment") != 0)
@@ -99,45 +114,62 @@ public class LobbyHandler : NetworkBehaviour
         return difficulty;
     }
 
-    //returns list of steam IDs in order of joining
+    //returns list of Steam IDs in order of joining
     public List<ulong> getPlayerSteamIDsInLobby()
     {
+        List<ulong> player_steam_ids = new List<ulong> { 0, 0, 0, 0 };
+        for (int i = 0; i < lobby_lineup.Count; i++)
+        {
+            player_steam_ids[i] = lobby_lineup[i].steam_id;
+        }
         return player_steam_ids;
     }
 
-    //returns list of players in lobby in order of joining
-    public List<string> getPlayerNamesInLobby()
+    //returns Steam name of player with corresponding steam_id
+    public string getPlayerSteamName(ulong steam_id)
     {
-        return player_names;
+        if (player_infos.ContainsKey(steam_id) == false)
+        {
+            return "";
+        }
+        return player_infos[steam_id].steam_name;
+    }
+
+    //returns list of players in lobby in order of joining
+    public List<string> getPlayerSteamNamesInLobby()
+    {
+        List<string> player_steam_names = new List<string> { "", "", "", "" };
+        for (int i = 0; i < lobby_lineup.Count; i++)
+        {
+            player_steam_names[i] = lobby_lineup[i].steam_name;
+        }
+        return player_steam_names;
     }
 
     //returns list of currently connected in lobby in order of joining
     public bool[] getPlayersConnectedInLobby()
     {
+        bool[] player_connecteds = new bool[4];
+        for (int i = 0; i < lobby_lineup.Count; i++)
+        {
+            player_connecteds[i] = (lobby_lineup[i].client_id != ulong.MaxValue);
+        }
         return player_connecteds;
     }
 
     //returns number of people in Steam lobby (excluding zombies who are in the process of leaving)
     public int getNumberOfPlayersInSteamLobby()
     {
-        int to_return = 1;
-        for (int i = 1; i < 4; i++)
-        {
-            if (player_names[i].Equals("") == false)
-            {
-                to_return++;
-            }
-        }
-        return to_return;
+        return lobby_lineup.Count;
     }
 
     //returns number of people connected to NetworkManager lobby
     public int getNumberOfPlayersInNetworkManagerLobby()
     {
         int to_return = 0;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < lobby_lineup.Count; i++)
         {
-            if (player_connecteds[i] == true)
+            if (lobby_lineup[i].client_id != ulong.MaxValue)
             {
                 to_return++;
             }
@@ -148,89 +180,64 @@ public class LobbyHandler : NetworkBehaviour
     //returns 0-3 index of player by name
     public int getPlayerIndex(ulong steam_id)
     {
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < lobby_lineup.Count; i++)
         {
-            if (steam_id == player_steam_ids[i])
+            if (lobby_lineup[i].steam_id == steam_id)
             {
                 return i;
+            }
+        }
+        return -1;
+    }
+
+    //returns Steam ID corresponding to client ID
+    public ulong getPlayerSteamID(ulong client_id)
+    {
+        foreach (KeyValuePair<ulong, PlayerInfo> kvp in player_infos)
+        {
+            if (kvp.Value.client_id == client_id)
+            {
+                return kvp.Key;
             }
         }
         return 0;
     }
 
-    //returns steam ID corresponding to client ID
-    public ulong getPlayerSteamID(ulong client_id)
+    //returns client ID corresponding to Steam ID
+    public ulong getPlayerClientID(ulong steam_id)
     {
-        if (player_client_ids.ContainsKey(client_id) == false)
+        if (player_infos.ContainsKey(steam_id) == true)
         {
-            return 0;
+            return player_infos[steam_id].client_id;
         }
-        return player_client_ids[client_id];
+        return 0;
     }
 
-    //only works for host, returns client ID corresponding to Steam ID
-    private ulong getPlayerClientID(ulong steam_id)
+    private void transmitCurrentLobby()
     {
-        if (NetworkManager.Singleton.IsHost == true)
+        if (NetworkManager.Singleton.IsHost == false)
         {
-            foreach (KeyValuePair<ulong, ulong> id_match in player_client_ids)
-            {
-                if (id_match.Value == steam_id)
-                {
-                    return id_match.Key;
-                }
-            }
+            return;
         }
 
-        return ulong.MaxValue;
+        for (int i = 0; i < lobby_lineup.Count; i++)
+        {
+            PlayerInfo player_info = lobby_lineup[i];
+            lobbyConnectionUpdateRPC(player_info.join_order, player_info.steam_id, player_info.client_id, player_info.steam_name);
+        }
+        updateDifficultyRPC(difficulty);
     }
 
     //called by host when restarting a game or when engage is clicked
     public void startLoadForAllPlayers()
     {
-        //send out client IDs as a one-time RPC if in lobby
+        //reiterate lineup lobby
         if (SceneManager.GetActiveScene().name == "TitleScreen")
         {
-            ulong[] client_ids = new ulong[3] { 0, 0, 0 };
-            foreach (KeyValuePair<ulong, ulong> id_match in player_client_ids)
-            {
-                if (id_match.Key != 0 && player_steam_ids.Contains(id_match.Value) == true)
-                {
-                    client_ids[player_steam_ids.IndexOf(id_match.Value) - 1] = id_match.Key;
-                }
-            }
-            lobbyFinalizedRPC(client_ids[0], client_ids[1], client_ids[2]);
+            transmitCurrentLobby();
         }
         updateDifficultyRPC(difficulty);
         allPlayersLoadRPC(); //triggers below RPC
-    }
-
-    //resizes the list of player names, eliminating gaps (only called by host)
-    private void rebuildLobbyList()
-    {
-        List<ulong> copied_steam_ids = new List<ulong>();
-        List<bool> copied_connections = new List<bool>();
-        for (int i = 0; i < 4; i++)
-        {
-            if (player_steam_ids[i] != 0)
-            {
-                copied_steam_ids.Add(player_steam_ids[i]);
-                copied_connections.Add(player_connecteds[i]);
-            }
-        }
-        for (int i = 0; i < 4; i++)
-        {
-            if (i < copied_steam_ids.Count)
-            {
-                player_steam_ids[i] = copied_steam_ids[i];
-                player_connecteds[i] = copied_connections[i];
-            }
-            else
-            {
-                player_steam_ids[i] = 0;
-                player_connecteds[i] = false;
-            }
-        }
     }
 
     //called when a client is connected to the NetworkManager lobby
@@ -238,60 +245,52 @@ public class LobbyHandler : NetworkBehaviour
     {
         if (id == NetworkManager.Singleton.LocalClientId)
         {
-            lobbyConnectionUpdateRPC(SteamClient.SteamId, NetworkManager.Singleton.LocalClientId);
+            connectedToNetworkManagerLobbyRPC(SteamClient.SteamId, NetworkManager.Singleton.LocalClientId);
         }
     }
 
     //called when the host's created Steam lobby is created
     public void onSteamLobbySuccessfullyCreated()
     {
-        player_connecteds[0] = true;
-        rebuildLobbyList();
-        lobbyUpdateRPC(player_steam_ids[1], player_steam_ids[2], player_steam_ids[3], player_connecteds[1], player_connecteds[2], player_connecteds[3]);
+        player_infos[SteamClient.SteamId].client_id = 0;
+        onLobbyUpdate();
     }
 
     private void onSteamLobbyJoined(Lobby l, Friend f)
     {
-        if (NetworkManager.Singleton.IsHost == false || player_steam_ids.Contains(f.Id) == true)
+        if (NetworkManager.Singleton.IsHost == false)
         {
             return;
         }
 
-        for (int i = 1; i < 4; i++)
+        //ensure every client is updated
+        if (player_infos.ContainsKey(f.Id) == false)
         {
-            if (player_steam_ids[i] == 0)
-            {
-                player_steam_ids[i] = f.Id;
-                player_connecteds[i] = false;
-                break;
-            }
+            join_order_index++;
+            lobbyConnectionUpdateRPC(join_order_index, f.Id, ulong.MaxValue, f.Name);
         }
-
-        rebuildLobbyList();
-        lobbyUpdateRPC(player_steam_ids[1], player_steam_ids[2], player_steam_ids[3], player_connecteds[1], player_connecteds[2], player_connecteds[3]);
+        else
+        {
+            PlayerInfo player_info = player_infos[f.Id];
+            lobbyConnectionUpdateRPC(player_info.join_order, f.Id, ulong.MaxValue, player_info.steam_name);
+        }
     }
 
     private void onSteamLobbyLeft(Lobby l, Friend f)
     {
         Debug.Log(f.Name + " has left the Steam lobby");
-        if (NetworkManager.Singleton.IsHost == false || player_steam_ids.Contains(f.Id) == false)
+        if (NetworkManager.Singleton.IsHost == false || player_infos.ContainsKey(f.Id) == false)
         {
-            if (f.Id == player_steam_ids[0]) //if host leaves the Steam lobby, the game is over
+            if (player_infos[f.Id].join_order == 0) //if host leaves the Steam lobby, the game is over
             {
                 GameNetworkManager.Instance.HandleHostDisconnect();
             }
             return;
         }
 
-        //remove from client dictionary
-        ulong client_id = getPlayerClientID(f.Id);
-        if (client_id != ulong.MaxValue)
-        {
-            player_client_ids.Remove(client_id);
-        }
-
-        //remove from steam list
-        player_steam_ids[player_steam_ids.IndexOf(f.Id)] = 0;
+        //get client id before removing from lobby
+        ulong client_id = player_infos[f.Id].client_id;
+        lobbyRemovalRPC(f.Id);
 
         //remove from heartbeat coroutines
         if (heartbeat_coroutines.ContainsKey(client_id) == true)
@@ -302,9 +301,6 @@ public class LobbyHandler : NetworkBehaviour
             }
             heartbeat_coroutines.Remove(client_id);
         }
-
-        rebuildLobbyList();
-        lobbyUpdateRPC(player_steam_ids[1], player_steam_ids[2], player_steam_ids[3], player_connecteds[1], player_connecteds[2], player_connecteds[3]);
     }
 
     //called when loading into the start of a game (there is a waiting period when the host loads into BridgeEnvironment compared to clients)
@@ -317,67 +313,73 @@ public class LobbyHandler : NetworkBehaviour
 
     //called by a client when they are connected to the lobby which gets sent to the host and relayed back to the other clients
     [Rpc(SendTo.Everyone)]
-    private void lobbyConnectionUpdateRPC(ulong steam_id, ulong client_id)
+    private void connectedToNetworkManagerLobbyRPC(ulong steam_id, ulong client_id)
     {
         if (NetworkManager.Singleton.IsHost == false)
         {
             return;
         }
 
-        //add to or update dictionary
-        if (player_client_ids.ContainsKey(client_id) == false)
+        //ensure every client is updated
+        if (player_infos.ContainsKey(steam_id) == false)
         {
-            player_client_ids.Add(client_id, steam_id);
+            join_order_index++;
+            lobbyConnectionUpdateRPC(join_order_index, steam_id, client_id, new Friend(steam_id).Name);
         }
         else
         {
-            player_client_ids[client_id] = steam_id;
+            PlayerInfo player_info = player_infos[steam_id];
+            lobbyConnectionUpdateRPC(player_info.join_order, steam_id, client_id, player_info.steam_name);
         }
+
+        //ensure new members are up-to-date
+        transmitCurrentLobby();
 
         //add to heartbeat coroutines
         if (heartbeat_coroutines.ContainsKey(client_id) == false && SceneManager.GetActiveScene().name.CompareTo("TrainingEnvironment") != 0)
         {
             heartbeat_coroutines.Add(client_id, StartCoroutine(heartbeatChecker(client_id)));
         }
-
-        //find index of connected player
-        for (int i = 0; i < 4; i++)
-        {
-            if (player_steam_ids[i] == steam_id)
-            {
-                player_connecteds[i] = true;
-                rebuildLobbyList();
-                lobbyUpdateRPC(player_steam_ids[1], player_steam_ids[2], player_steam_ids[3], player_connecteds[1], player_connecteds[2], player_connecteds[3]);
-                return;
-            }
-        }
     }
 
-    //called by host when a non-host player joins/leaves or connects/disconnects from the lobby
+    //called when a player's connection is added or updated to the Steam or NetworkManager lobby
     [Rpc(SendTo.Everyone)]
-    private void lobbyUpdateRPC(ulong p2, ulong p3, ulong p4, bool c2, bool c3, bool c4)
+    private void lobbyConnectionUpdateRPC(int join_order, ulong steam_id, ulong client_id, string steam_name)
     {
-        //player_steam_ids[0] = GameNetworkManager.Instance.currentLobby.value.Owner.id;
-        //player_connecteds[0] = true;
-        player_steam_ids[1] = p2;
-        player_connecteds[1] = c2;
-        player_steam_ids[2] = p3;
-        player_connecteds[2] = c3;
-        player_steam_ids[3] = p4;
-        player_connecteds[3] = c4;
-
-        //get/assign names of current lobby members (excluding host which should be set in stone)
-        for (int i = 1; i < 4; i++)
+        if (player_infos.ContainsKey(steam_id) == false)
         {
-            if (player_steam_ids[i] != 0)
-            {
-                player_names[i] = new Friend(player_steam_ids[i]).Name;
-            }
-            else
-            {
-                player_names[i] = "";
-            }
+            player_infos.Add(steam_id, new PlayerInfo(join_order, steam_id, client_id, steam_name));
         }
+        else
+        {
+            player_infos[steam_id].join_order = join_order;
+            player_infos[steam_id].steam_id = steam_id;
+            player_infos[steam_id].client_id = client_id;
+            player_infos[steam_id].steam_name = steam_name;
+        }
+
+        onLobbyUpdate();
+    }
+
+    //called when a player is disconnected from the Steam or NetworkManager lobby
+    [Rpc(SendTo.Everyone)]
+    private void lobbyRemovalRPC(ulong steam_id)
+    {
+        if (player_infos.ContainsKey(steam_id) == true)
+        {
+            player_infos.Remove(steam_id);
+        }
+
+        onLobbyUpdate();
+    }
+
+    //helper function called when a change has been made to the lobby
+    private void onLobbyUpdate()
+    {
+        //update lobby lineup
+        lobby_lineup.Clear();
+        lobby_lineup.AddRange(player_infos.Values);
+        lobby_lineup.Sort((a, b) => a.join_order.CompareTo(b.join_order));
 
         //trigger visual lobby update if in TitleScreen
         GameObject campaign_lobby = GameObject.Find("CampaignLobby");
@@ -412,27 +414,6 @@ public class LobbyHandler : NetworkBehaviour
         }
     }
 
-    //called by host on lobby finalized to assign steam IDs to client IDs
-    [Rpc(SendTo.Everyone)]
-    public void lobbyFinalizedRPC(ulong client_id1, ulong client_id2, ulong client_id3)
-    {
-        //skip if host, already cached client IDs
-        if (NetworkManager.Singleton.IsHost == true)
-        {
-            return;
-        }
-
-        //if client, cache client IDs based on Steam IDs
-        ulong[] client_ids = new ulong[4] { 0, client_id1, client_id2, client_id3 };
-        for (int i = 0; i < 4; i++)
-        {
-            if (player_steam_ids[i] != 0)
-            {
-                player_client_ids.Add(client_ids[i], player_steam_ids[i]);
-            }
-        }
-    }
-
     //called by host when change in difficulty or need to push current difficulty to newly-joined player
     [Rpc(SendTo.Everyone)]
     private void updateDifficultyRPC(int new_difficulty)
@@ -441,7 +422,7 @@ public class LobbyHandler : NetworkBehaviour
 
         GameObject campaign_lobby = GameObject.Find("CampaignLobby");
         GameObject failure_handler = GameObject.Find("FailureHandler");
-     
+
         if (campaign_lobby != null)
         {
             campaign_lobby.GetComponent<CampaignLobbyController>().DisplayDifficultyChange(new_difficulty);
@@ -450,7 +431,7 @@ public class LobbyHandler : NetworkBehaviour
         if (failure_handler != null)
         {
             failure_handler.GetComponent<FailureHandler>().DisplayDifficulty(new_difficulty);
-        }      
+        }
     }
 
     //if goes entire HEARTBEAT_LENGTH without being interrupted/restarted then will disconnect
@@ -468,11 +449,7 @@ public class LobbyHandler : NetworkBehaviour
         {
             if (client_id_to_check != ulong.MaxValue)
             {
-                player_connecteds[getPlayerIndex(player_client_ids[client_id_to_check])] = false;
-                player_steam_ids[getPlayerIndex(player_client_ids[client_id_to_check])] = 0;
-                player_client_ids.Remove(client_id_to_check);
-                rebuildLobbyList();
-                lobbyUpdateRPC(player_steam_ids[1], player_steam_ids[2], player_steam_ids[3], player_connecteds[1], player_connecteds[2], player_connecteds[3]);
+                lobbyRemovalRPC(getPlayerSteamID(client_id_to_check));
                 heartbeat_coroutines.Remove(client_id_to_check);
                 NetworkManager.Singleton.DisconnectClient(client_id_to_check);
             }

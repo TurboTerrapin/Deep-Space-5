@@ -53,19 +53,4 @@ public class CheckLobbies : MonoBehaviour
 
         return availableLobbies;
     }
-
-    /*** OLD CODE ***/
-    /*public async void RefreshPublicLobbies()
-    {
-        LobbyQuery query = new LobbyQuery();
-        query.FilterDistanceFar();
-        query.WithSlotsAvailable(1);
-        lobbyList = await query.RequestAsync();
-        foreach (Lobby lobby in lobbyList)
-        {
-            GameObject lobbyObject = Instantiate<GameObject>(publicLobbyTemplate, transform);
-            lobbyObject.GetComponent<PublicLobbyJoinWithButton>().SetLobby(lobby);
-            lobbyObjectList.Add(lobbyObject);
-        }
-    }*/
 }

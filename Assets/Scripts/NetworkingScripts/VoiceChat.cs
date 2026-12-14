@@ -1,197 +1,426 @@
 /*
     VoiceChat.cs
-    - Handles Voice Chat (VOIP) functionality was mostly copied from user 
-        schouffy here: https://github.com/Facepunch/Facepunch.Steamworks/issues/261
-        with small edits to fit our use case
-    Contributor(s): John Aylward
-    Last Updated: 10/2/2026
+    - Handles recording local player's voice using a gate stream
+    - Handles sending compressed packets to other players
+    - Triggers notification displays for when the corresponding client is talking
+    Contributor(s): schouffy, John Aylward, Jake Schott
+    Last Updated: 12/12/2026
 */
-
 
 using Steamworks;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using System.Threading;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class VoiceChat : NetworkBehaviour
 {
-    //public static VoiceChat Instance { get; private set; } = null;
+    //CLASS CONSTANTS
+    private static float GATE_THRESHOLD = 0.025f; //how sensitive the mic is for voice detection
+    private static float PRE_BUFFER_SECONDS = 0.12f; //audio buffered before playback start in seconds
+    private static float MAX_BUFFER_SECONDS = 0.4f; //max amount of audio buffered in seconds
+    private static float GATE_HANGOVER_SECONDS = 0.5f; //audio after gate closes in seconds
+    private static float GATE_PREROLL_SECONDS = 0.15f; //audio before gate opens to include first syllable in seconds
+    private static int SAMPLE_RATE; //sample rate in Hz used for capture, decoding and the AudioClip (Steam's optimal rate)
+    private static int MAX_UNRELIABLE_PAYLOAD_BYTES = 1000; //unreliable packets are faster but have to be smaller than this
+    private static int RING_SECONDS = 2; //size of the ring buffer in seconds (must be bigger than MAX_BUFFER_SECONDS)
+    private static int RING_SIZE; //capacity of the ring in samples
+    private static int PRE_BUFFER_SAMPLES; //samples that must be buffered before playback starts or resumes after an underrun (PRE_BUFFER_SECONDS in samples)
+    private static int MAX_BUFFER_SAMPLES; //upper limit on buffered samples, incoming audio is dropped beyond this to cap latency (MAX_BUFFER_SECONDS in samples)
+    private static float SHORT_TO_FLOAT_CONVERSION_FACTOR = 32768f; //2^15 used to turn a 16-bit integer into a float value
+    private static float PLAYER_UI_NOTIFICATION_TIME = 0.25f; //minimum length the UI indicator appears
 
-    public AudioSource AudioSource;
-    public bool recording = false;
-    public bool voiceActivated = false;
-    public bool useVoice = false;
-    public KeyCode pushToTalkKey;
+    private AudioSource audioSource;
 
-    private MemoryStream uncompressedStream;
-    private MemoryStream voiceStream;
-    private MemoryStream compressedStream;
+    private MemoryStream voiceStream; //byte[] that stores audio input data from SteamUser.ReadVoiceData()
+    private MemoryStream gateCompressedStream; //byte[] that stores audio input data from voiceStream
+    private MemoryStream gateUncompressedStream; //byte[] that stores audio input data from voiceStream
+    private MemoryStream transmissionCompressedStream; //byte[] that stores transmitted data from speaking player
+    private MemoryStream transmissionUncompressedStream; //byte[] that stores transmitted data from speaking player
+    private readonly Queue<(float time, byte[] packet)> prerollQueue = new Queue<(float, byte[])>(); //recent quiet packets (with their timestamps) held while the gate is closed
+    private float lastLoudTime = float.NegativeInfinity; //Time.unscaledTime of the most recent packet that reached the gate threshold
+    private bool gateOpen = false; //whether the activity gate was open on the previous packet (used to detect the moment it opens, so the preroll gets flushed once)
+    private float[] ring; //ring buffer of decoded mono samples waiting to be played
+    private int writePos = 0; //index where the next decoded sample is written
+    private int readPos = 0; //index of the next sample to be played by listeners
+    private int buffered; //number of samples written but not yet played
+    private int primed; //0 = waiting for prebuffer, 1 = playing
 
-    private float[] audioclipBuffer;
-    private int audioclipBufferSize;
-    private int audioPlayerPosition;
+    private int voiceSetting = 0; //0 muted, 1 voice activated, 2 push-to-talk
+    private KeyCode pushToTalkKey = KeyCode.V;
 
-    private int playbackBuffer;
-    private int dataReceived;
+    private ulong speakerSteamId = 0;
+    private float playerNotificationTime = PLAYER_UI_NOTIFICATION_TIME;
+    private Coroutine playerNotificationCoroutine = null;
 
-    void Awake()
+    private void Awake()
     {
-        //if (Instance != null)
-        //{
-        //    Destroy(this.GetComponent<VoiceChat>());
-        //}
-        //Instance = this;
-
-        int voiceIndex = PlayerPrefs.GetInt("VoiceChatOptions", 0);
-        useVoice = true;
-        if (voiceIndex == 0)
+        if (SceneManager.GetActiveScene().name.CompareTo("TrainingEnvironment") == 0)
         {
-            voiceActivated = true;
-        }
-        else if (voiceIndex == 2)
-        {
-            useVoice = false;
+            Destroy(this);
+            return;
         }
 
-        KeyCode temp = (KeyCode)Enum.Parse(typeof(KeyCode), PlayerPrefs.GetString("PushToTalkButton", "U"));
-        pushToTalkKey = temp;
+        SAMPLE_RATE = (int)SteamUser.OptimalSampleRate;
+        RING_SIZE = SAMPLE_RATE * RING_SECONDS;
+        PRE_BUFFER_SAMPLES = Mathf.Max(1, (int)(PRE_BUFFER_SECONDS * SAMPLE_RATE));
+        MAX_BUFFER_SAMPLES = Mathf.Clamp((int)(MAX_BUFFER_SECONDS * SAMPLE_RATE), PRE_BUFFER_SAMPLES * 2, RING_SIZE - 1);
+        ring = new float[RING_SIZE];
+            
+        audioSource = GetComponent<AudioSource>();
     }
 
-    void Start()
+    //initialization
+    public override void OnNetworkSpawn()
     {
-        voiceStream = new MemoryStream();
-        uncompressedStream = new MemoryStream();
-        compressedStream = new MemoryStream();
+        base.OnNetworkSpawn();
 
-        int optimalRate = (int)SteamUser.OptimalSampleRate;
+        if (IsOwner) //setup speaker
+        {
+            voiceStream = new MemoryStream();
+            gateCompressedStream = new MemoryStream();
+            gateUncompressedStream = new MemoryStream();
+            ResetGate();
+            StartCoroutine(VoiceListen());
+        }
+        else //setup listener
+        {
+            transmissionCompressedStream = new MemoryStream();
+            transmissionUncompressedStream = new MemoryStream();
 
-        audioclipBufferSize = optimalRate * 5;
-        audioclipBuffer = new float[audioclipBufferSize];
+            Volatile.Write(ref buffered, 0);
+            Volatile.Write(ref primed, 0);
 
-        // Here optimalRate * 2 seems to be what fixes the playback issues
-        AudioSource.clip = AudioClip.Create("VoiceData", (int)optimalRate * 2, 1, (int)optimalRate, true, OnAudioRead, null);
-        AudioSource.loop = true;
-        AudioSource.Play();
-
-        // TODO for this example it always records but you should push to talk or have a setting
-        SteamUser.VoiceRecord = true;
-        recording = true;
+            audioSource.clip = AudioClip.Create("VoiceData", SAMPLE_RATE * 2, 1, SAMPLE_RATE, true, OnAudioRead, null);
+            audioSource.Play();
+        }
     }
 
+    //cleanup
+    public override void OnNetworkDespawn()
+    {
+        if (IsOwner)
+        {
+            SteamUser.VoiceRecord = false;
+            ResetGate();
+        }
+
+        audioSource.Stop();
+        base.OnNetworkDespawn();
+    }
+
+    //runs every frame by the local player only
+    IEnumerator VoiceListen()
+    {
+        while (IsSpawned)
+        {
+            SteamUser.VoiceRecord = (voiceSetting == 1) || (voiceSetting == 2 && Input.GetKey(pushToTalkKey));
+
+            //the gate only applies to open mic while recording
+            bool gateActive = (voiceSetting == 1);
+            if (!gateActive)
+            {
+                ResetGate();
+            }
+
+            if (voiceSetting == 2)
+            {
+                VoiceChatIndicatorUpdate(SteamUser.VoiceRecord);
+            }
+
+            while (SteamUser.HasVoiceData)
+            {
+                voiceStream.Position = 0;
+                int count = SteamUser.ReadVoiceData(voiceStream);
+                if (count <= 0)
+                {
+                    break;
+                }
+
+                //copy out exactly the bytes that were written, not the whole stream buffer
+                var packet = new byte[count];
+                Buffer.BlockCopy(voiceStream.GetBuffer(), 0, packet, 0, count);
+
+                if (voiceSetting > 0)
+                {
+                    if (gateActive)
+                    {
+                        HandleGatedPacket(packet);
+                    }
+                    else
+                    {
+                        SendPacket(packet);
+                    }
+                }
+            }
+
+            yield return null;
+        }
+    }
+
+    //called by speaker when transmitting packets
+    private void SendPacket(byte[] packet)
+    {
+        if (voiceSetting == 1)
+        {
+            NotifyPlayerTalking();
+        }
+
+        if (packet.Length <= MAX_UNRELIABLE_PAYLOAD_BYTES) //ideal, low latency
+        {
+            SendVoiceUnreliableRPC(packet);
+        }
+        else //not ideal, higher latency
+        {
+            SendVoiceReliableRPC(packet);
+        }
+    }
+
+    private void HandleGatedPacket(byte[] packet)
+    {
+        float now = Time.unscaledTime;
+
+        if (MeasureLevel(packet) >= GATE_THRESHOLD)
+        {
+            lastLoudTime = now;
+        }
+
+        bool open = (now - lastLoudTime) <= GATE_HANGOVER_SECONDS;
+
+        if (open)
+        {
+            //gate just opened, send the buffered preroll first to include first syllable
+            if (!gateOpen)
+            {
+                while (prerollQueue.Count > 0)
+                {
+                    SendPacket(prerollQueue.Dequeue().packet); //send packets in preroll buffer first
+                }
+            }
+            SendPacket(packet); //send current packet
+        }
+        else
+        {
+            //hold recent quiet packets so they can be sent if speech starts
+            prerollQueue.Enqueue((now, packet));
+            while (prerollQueue.Count > 0 && (now - prerollQueue.Peek().time > GATE_PREROLL_SECONDS))
+            {
+                prerollQueue.Dequeue(); //get rid of old preroll packets
+            }
+        }
+
+        gateOpen = open;
+    }
+
+    //closes gate, clears preroll queue, and resets last loud time
+    private void ResetGate()
+    {
+        prerollQueue.Clear();
+        lastLoudTime = float.NegativeInfinity;
+        gateOpen = false;
+    }
+
+    //returns RMS value (root mean square) which is the strength of the inputted packet
+    private float MeasureLevel(byte[] packet)
+    {
+        gateCompressedStream.Position = 0; //move stream position to start
+        gateCompressedStream.Write(packet, 0, packet.Length); //overwrite stream
+        gateCompressedStream.Position = 0; //set stream position back to start
+
+        gateUncompressedStream.Position = 0; //move stream position to start
+        int written = SteamUser.DecompressVoice(gateCompressedStream, packet.Length, gateUncompressedStream);
+
+        int samples = written / 2; //each sample is 2 bytes
+        if (samples <= 0)
+        {
+            return 0f; //silence, return 0
+        }
+
+        byte[] buf = gateUncompressedStream.GetBuffer();
+        double sum = 0;
+        for (int i = 0; i < samples; i++)
+        {
+            int b = i * 2;
+            float s = (short)(buf[b] | (buf[b + 1] << 8)) / SHORT_TO_FLOAT_CONVERSION_FACTOR;
+            sum += s * s; //add square to the sum
+        }
+        return (float)Math.Sqrt(sum / samples); //average the sum over # of samples and return the square root
+    }
+
+    //ideal RPC (lower latency)
+    [Rpc(SendTo.NotOwner, Delivery = RpcDelivery.Unreliable)]
+    private void SendVoiceUnreliableRPC(byte[] compressed)
+    {
+        PlayVoice(compressed);
+    }
+
+    //less ideal RPC (higher latency)
+    [Rpc(SendTo.NotOwner, Delivery = RpcDelivery.Reliable)]
+    private void SendVoiceReliableRPC(byte[] compressed)
+    {
+        PlayVoice(compressed);
+    }
+
+    //called when this local player started talking, resets notification time to PLAYER_UI_NOTIFICATION_TIME
+    private void NotifyPlayerTalking()
+    {
+        playerNotificationTime = PLAYER_UI_NOTIFICATION_TIME;
+        if (playerNotificationCoroutine == null)
+        {
+            playerNotificationCoroutine = StartCoroutine(NotificationPlayer());
+        }
+    }
+
+    //helper function for updating UI indicators
+    private void VoiceChatIndicatorUpdate(bool visible)
+    {
+        if (speakerSteamId == 0)
+        {
+            if (GameObject.Find("LobbyHandler") != null)
+            {
+                speakerSteamId = GameObject.Find("LobbyHandler").GetComponent<LobbyHandler>().getPlayerSteamID(GetComponent<NetworkObject>().OwnerClientId);
+            }
+            else
+            {
+                return;
+            }
+        }
+        if (PrimaryScript.Instance != null)
+        {
+            PrimaryScript.Instance.GetComponent<SecondaryScript>().updateVoiceChatIndicator(speakerSteamId, visible);
+        }
+        else
+        {
+            GameObject campaignLobby = GameObject.Find("CampaignLobby");
+            if (campaignLobby != null)
+            {
+                //campaignLobby.GetComponent<CampaignLobbyController>().
+            }
+        }
+    }
+
+    //runs as long as local player is speaking to preserve notifications
+    IEnumerator NotificationPlayer()
+    {
+        VoiceChatIndicatorUpdate(true);
+        while (playerNotificationTime > 0f)
+        {
+            playerNotificationTime = Mathf.Max(0.0f, playerNotificationTime - Time.deltaTime);
+            yield return null;
+        }
+        VoiceChatIndicatorUpdate(false);
+
+        playerNotificationCoroutine = null;
+    }
+
+    //called by listeners using the RPC messages
+    private void PlayVoice(byte[] compressed)
+    {
+        if (compressed == null || compressed.Length == 0)
+        {
+            return;
+        }
+
+        NotifyPlayerTalking();
+
+        transmissionCompressedStream.Position = 0;
+        transmissionCompressedStream.Write(compressed, 0, compressed.Length);
+        transmissionCompressedStream.Position = 0;
+
+        transmissionUncompressedStream.Position = 0;
+        int written = SteamUser.DecompressVoice(transmissionCompressedStream, compressed.Length, transmissionUncompressedStream);
+        if (written <= 0)
+        {
+            return;
+        }
+
+        //no copy needed since buffer gets consumed
+        WriteToClip(transmissionUncompressedStream.GetBuffer(), written);
+    }
+
+    public void WriteToClip(byte[] pcm16, int byteCount)
+    {
+        int samples = byteCount / 2; //each sample is 2 bytes
+        if (samples <= 0)
+        {
+            return; //silence, do nothing
+        }
+
+        //drop incoming audio instead of overwriting unread data or adding permanent latency
+        int current = Volatile.Read(ref buffered);
+        if ((current + samples) > MAX_BUFFER_SAMPLES)
+        {
+            return;
+        }
+
+        int pos = writePos;
+        for (int i = 0; i < samples; i++)
+        {
+            int b = i * 2;
+            short s = (short)(pcm16[b] | (pcm16[b + 1] << 8));
+            ring[pos] = s / SHORT_TO_FLOAT_CONVERSION_FACTOR;
+            pos = (pos + 1) % RING_SIZE;
+        }
+        writePos = pos;
+
+        //publish the samples only after they're written
+        int newCount = Interlocked.Add(ref buffered, samples);
+
+        //start playback once we have enough buffered (acts as the jitter buffer)
+        if (Volatile.Read(ref primed) == 0 && newCount >= PRE_BUFFER_SAMPLES)
+        {
+            Volatile.Write(ref primed, 1);
+        }
+    }
+
+    //on audio clip callback from AudioSource component
     private void OnAudioRead(float[] data)
     {
-        for (int i = 0; i < data.Length; ++i)
+        if (Volatile.Read(ref primed) == 0)
         {
-            // start with silence
-            data[i] = 0;
+            Array.Clear(data, 0, data.Length);
+            return;
+        }
 
-            // do I  have anything to play?
-            if (playbackBuffer > 0)
+        for (int i = 0; i < data.Length; i++)
+        {
+            if (Volatile.Read(ref buffered) > 0)
             {
-                // current data position playing
-                audioPlayerPosition = (audioPlayerPosition + 1) % audioclipBufferSize;
-                data[i] = audioclipBuffer[audioPlayerPosition];
-                playbackBuffer--;
+                data[i] = ring[readPos]; //read first
+                readPos = (readPos + 1) % RING_SIZE; //then advance
+                Interlocked.Decrement(ref buffered);
+            }
+            else
+            {
+                //output silence and wait for the prebuffer to refill
+                data[i] = 0f;
+                Volatile.Write(ref primed, 0);
             }
         }
     }
 
-    internal void Update()
+    //called by UniversalSettingsController
+    public void SetVoiceSetting(int setting)
     {
-        SteamUser.VoiceRecord = useVoice && (voiceActivated || Input.GetKey(pushToTalkKey));
-
-        recording = SteamUser.VoiceRecord;
-        //Recording from mic and sending to server
-        if (IsClient)
+        voiceSetting = setting;
+        if (setting == 0)
         {
-            if (SteamUser.HasVoiceData)
+            if (playerNotificationCoroutine != null)
             {
-                int compressedRead = SteamUser.ReadVoiceData(voiceStream);
-                voiceStream.Position = 0;
-                var bytes = new System.ArraySegment<byte>(voiceStream.GetBuffer(), 0, compressedRead);
-                SendVoiceServerRpc(bytes.Array, compressedRead, NetworkManager.Singleton.LocalClientId);
+                StopCoroutine(playerNotificationCoroutine);
+                playerNotificationCoroutine = null;
             }
-        }
-
-        while (true)
-        {
-            if (_pendingBuffers.Count == 0 || _pendingBuffers.ElementAt(0).ReadTime > Time.time)
-                break;
-
-            var pending = _pendingBuffers.Dequeue();
-            WriteToClip(pending.Buffer, pending.Size);
+            VoiceChatIndicatorUpdate(false);
         }
     }
 
-    public void WriteToClip(byte[] uncompressed, int iSize)
-    {
-        for (int i = 0; i < iSize; i += 2)
-        {
-            // insert converted float to buffer
-            audioclipBuffer[dataReceived] = (short)(uncompressed[i] | uncompressed[i + 1] << 8) / 32767.0f;
-
-            // buffer loop
-            dataReceived = (dataReceived + 1) % audioclipBufferSize;
-
-            playbackBuffer++;
-        }
-    }
-
-    internal void Append(float time, byte[] buffer, int size)
-    {
-        _pendingBuffers.Enqueue(new PendingBuffer { ReadTime = time + .5f /* latency buffer */, Buffer = buffer, Size = size });
-    }
-
-    //[Rpc(SendTo.Me)]
-    public void PlayVoice(byte[] compressed, int length, ulong clientId)
-    {
-        compressedStream.Position = 0;
-        compressedStream.Write(compressed, 0, length);
-        compressedStream.Position = 0;
-
-        uncompressedStream.Position = 0;
-        int uncompressedWritten = SteamUser.DecompressVoice(compressedStream, length, uncompressedStream);
-
-        // ToArray to copy it, because otherwise all the appends will share the same underlying array. This can maybe be pooled to avoid too many allocations
-        byte[] outputBuffer = uncompressedStream.GetBuffer().ToArray();
-        Append(Time.time, outputBuffer, uncompressedWritten);
-    }
-
-    [Rpc(SendTo.NotMe)]
-    public void SendVoiceServerRpc(byte[] compressed, int length, ulong clientId)
-    {
-        // TODO here you should only call clientrpc on clients other than clientId
-        PlayVoice(compressed, length, clientId);
-    }
-
-    public void setVoiceActivated(bool value)
-    {
-        voiceActivated = value;
-    }
-    public void setUseVoice(bool value)
-    {
-        useVoice = value;
-    }
-    public void setPushToTalkKey(KeyCode key)
+    //called by UniversalSettingsController
+    public void SetPushToTalkKey(KeyCode key)
     {
         pushToTalkKey = key;
-    }
-
-    public override void OnDestroy()
-    {
-        //SteamUser.VoiceRecord = false;
-        base.OnDestroy();
-    }
-
-    private Queue<PendingBuffer> _pendingBuffers = new();
-
-    private class PendingBuffer
-    {
-        public float ReadTime { get; set; }
-        public byte[] Buffer { get; set; }
-        public int Size { get; set; }
     }
 }

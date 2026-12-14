@@ -40,6 +40,11 @@ public class FriendJoinWithButton : MonoBehaviour
         }
     }
 
+    public Lobby GetLobby()
+    {
+        return lobby;
+    }
+
     public void JoinFriendLobby()
     {
         if (GetPlayers() < 4)

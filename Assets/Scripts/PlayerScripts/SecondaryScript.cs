@@ -4,7 +4,7 @@
     - Handles displaying pop-up notifications
     - Handles displaying pop-up dialogue
     Contributor(s): Jake Schott
-    Last Updated: 12/1/2026
+    Last Updated: 12/10/2026
 */
 
 using System.Collections;
@@ -27,11 +27,13 @@ public class SecondaryScript : MonoBehaviour
     private GameObject sitting_left_side;
     private GameObject sitting_right_side;
     private GameObject dialogue_overlay;
+    private GameObject voice_chat_overlay;
     private GameObject primary_default_power_circles;
 
     private bool permanent_overlay_top_accessible = true;
     private List<int> popup_notification_queue = new List<int>();
     private List<DialogueInfo> popup_dialogue_queue = new List<DialogueInfo>();
+    private Dictionary<ulong, int> voice_chat_indicators = new Dictionary<ulong, int>(); //key Steam ID, value voice chat indicator index (0-3)
     private float displayed_power = 0.0f;
     private Coroutine popup_animation_coroutine = null;
 
@@ -61,6 +63,7 @@ public class SecondaryScript : MonoBehaviour
         sitting_left_side = sitting_overlay.transform.GetChild(0).gameObject;
         sitting_right_side = sitting_overlay.transform.GetChild(1).gameObject;
         dialogue_overlay = secondary_info.transform.GetChild(3).gameObject;
+        voice_chat_overlay = secondary_info.transform.GetChild(4).gameObject;
         primary_default_power_circles = transform.GetChild(1).GetChild(0).GetChild(1).GetChild(3).GetChild(1).gameObject;
     }
 
@@ -301,6 +304,77 @@ public class SecondaryScript : MonoBehaviour
         stations_button.transform.GetChild(3).gameObject.SetActive(!hide && !force_hide);
         stations_button.transform.GetChild(4).GetComponent<CanvasGroup>().alpha = a;
         GetComponent<PrimaryScript>().setCursorVisibility(hide && !force_hide);
+    }
+
+    public void updateVoiceChatIndicatorColor(ulong steam_id)
+    {
+        if (voice_chat_indicators.ContainsKey(steam_id) == false)
+        {
+            return;
+        }
+
+        GameObject voice_chat_indicator = voice_chat_overlay.transform.GetChild(voice_chat_indicators[steam_id]).gameObject;
+        int player_seat = ReferenceAssistor.Instance.seat_manager.getCurrentSeat(steam_id);
+        Color c = DEFAULT_BORDER_CORDER;
+        if (player_seat >= 0)
+        {
+            c = ReferenceAssistor.COLOR_OPTIONS[player_seat];
+        }
+        foreach (Transform t in voice_chat_indicator.transform.GetChild(1).GetChild(0))
+        {
+            t.GetComponent<UnityEngine.UI.RawImage>().color = c;
+        }
+        voice_chat_indicator.transform.GetChild(1).GetChild(1).GetComponent<UnityEngine.UI.RawImage>().color = c;
+    }
+
+    public void updateVoiceChatIndicator(ulong steam_id, bool currently_talking)
+    {
+        if (currently_talking == true) //ensure indicator is visible
+        {
+            if (voice_chat_indicators.ContainsKey(steam_id) == true)
+            {
+                return; //already visible
+            }
+
+            int lowest_index = 0;
+            foreach (KeyValuePair<ulong, int> kvp in voice_chat_indicators)
+            {
+                if (kvp.Value >= lowest_index)
+                {
+                    lowest_index = kvp.Value + 1;
+                }
+            }
+            voice_chat_indicators.Add(steam_id, lowest_index);
+
+            string player_name = GameObject.Find("LobbyHandler").GetComponent<LobbyHandler>().getPlayerSteamName(steam_id);
+            updateVoiceChatIndicatorColor(steam_id);
+            GameObject voice_chat_indicator = voice_chat_overlay.transform.GetChild(lowest_index).gameObject;
+            voice_chat_indicator.transform.GetChild(2).GetComponent<TMP_Text>().SetText(player_name);
+            voice_chat_indicator.SetActive(true);
+        }
+        else //ensure indicator is not visible
+        {
+            if (voice_chat_indicators.ContainsKey(steam_id) == false)
+            {
+                return; //already invisible
+            }
+
+            int index_to_hide = voice_chat_indicators[steam_id];
+            voice_chat_indicators.Remove(steam_id);
+            voice_chat_overlay.transform.GetChild(index_to_hide).gameObject.SetActive(false);
+        }
+    }
+
+    public void updateVoiceChatIndicators(List<ulong> steam_ids_in_lobby)
+    {
+        foreach (KeyValuePair<ulong, int> kvp in voice_chat_indicators)
+        {
+            if (steam_ids_in_lobby.Contains(kvp.Key) == false)
+            {
+                voice_chat_overlay.transform.GetChild(kvp.Value).gameObject.SetActive(false);
+                voice_chat_indicators.Remove(kvp.Key);
+            }
+        }
     }
 
     public void displayPopupDialogue(string speaker_name, string dialogue_content, Color dialogue_color, float display_time)

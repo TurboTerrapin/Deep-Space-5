@@ -135,7 +135,7 @@ public class PlayerManager : NetworkBehaviour
         {
             ulong player_steam_id = lobby_handler.getPlayerSteamID(plr.GetComponent<NetworkObject>().OwnerClientId);
             int player_index = lobby_handler.getPlayerIndex(player_steam_id);
-            plr.name = lobby_handler.getPlayerNamesInLobby()[player_index] + "_" + lobby_handler.getPlayerSteamIDsInLobby()[player_index];
+            plr.name = lobby_handler.getPlayerSteamNamesInLobby()[player_index] + "_" + lobby_handler.getPlayerSteamIDsInLobby()[player_index];
             player_prefabs.Add(player_steam_id, plr);
         }
 

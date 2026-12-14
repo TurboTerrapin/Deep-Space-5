@@ -622,7 +622,7 @@ public class ScenarioManager : NetworkBehaviour
         ReferenceAssistor.Instance.audio_manager.DeactivateComputerVoice();
 
         //display death screen using scenario number and death message
-        ReferenceAssistor.Instance.failure_handler.displayDeathScreen(lobby_handler.getPlayerNamesInLobby(), lobby_handler.getPlayerSteamIDsInLobby(), OverviewTracker.getStardate(percent_to_DSF), failure_message, caught);
+        ReferenceAssistor.Instance.failure_handler.displayDeathScreen(lobby_handler.getPlayerSteamNamesInLobby(), lobby_handler.getPlayerSteamIDsInLobby(), OverviewTracker.getStardate(percent_to_DSF), failure_message, caught);
     }
 
     //used to update the boundary expiration timer in engineer position

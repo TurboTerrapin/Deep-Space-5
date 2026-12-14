@@ -105,7 +105,6 @@ public class CheckFriends : MonoBehaviour
                         //If they're in the same lobby
                         if (friend.GameInfo.Value.Lobby.Value.Id != GameNetworkManager.Instance.currentLobby.Value.Id)
                         {
-                            //Add to the list
                             onlineFriendsNotInSameLobby.Add(friend);
                         }
                     }

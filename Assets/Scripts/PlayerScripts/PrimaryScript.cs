@@ -403,6 +403,11 @@ public abstract class PrimaryScript : MonoBehaviour
         return plr_camera.gameObject;
     }
 
+    public SecondaryScript getSecondaryScript()
+    {
+        return secondary_script;
+    }
+
     public int getHUD()
     {
         return HUD_setting;

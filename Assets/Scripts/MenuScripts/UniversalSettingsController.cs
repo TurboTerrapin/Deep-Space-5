@@ -1,8 +1,10 @@
 // Universal Settings Controller
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.UI;
@@ -49,15 +51,19 @@ public class UniversalSettingsController : MonoBehaviour
     public Image SFXVolumeFillBar;
     public TMP_Text ActualSFXVolumeLabel;
     
-    // Voice Volume
-    public Slider VoiceVolumeSlider;
-    public Image VoiceVolumeFillBar;
-    public TMP_Text ActualVoiceVolumeLabel;
+    // Voice Chat Volume
+    public Slider VoiceChatVolumeSlider;
+    public Image VoiceChatVolumeFillBar;
+    public TMP_Text ActualVoiceChatVolumeLabel;
 
     // Voice Options
-    public TMP_Dropdown VoiceOptionDropdown;
-    public GameObject PushToTalkButton;
-    public TMP_Text PushToTalkLabel;
+    public TMP_Dropdown VoiceChatOptionDropdown;
+    public CanvasGroup PushToTalkKeybindGroup;
+    public TMP_Text ActualPushToTalkKeybindLabel;
+    public UnityEngine.UI.Button PushToTalkKeybindButton;
+    private Coroutine PushToTalkKeybindCoroutine = null;
+    private KeyCode[] PUSH_TO_TALK_KEYBIND_CANDIDATE_BUTTONS = new KeyCode[] { KeyCode.R, KeyCode.Y, KeyCode.U, KeyCode.I, KeyCode.O, KeyCode.P, KeyCode.G, KeyCode.H, KeyCode.J, KeyCode.K, KeyCode.L, KeyCode.X, KeyCode.C, KeyCode.V, KeyCode.B, KeyCode.N, KeyCode.M, KeyCode.Mouse2, KeyCode.Mouse3, KeyCode.Mouse4, KeyCode.Mouse5, KeyCode.Backspace, KeyCode.Period, KeyCode.BackQuote, KeyCode.Slash, KeyCode.Semicolon, KeyCode.Backslash };
+    private Dictionary<KeyCode, string> KEYCODE_ABBREVIATIONS = new Dictionary<KeyCode, string>() { { KeyCode.Mouse2, "M2" }, { KeyCode.Mouse3, "M3" }, { KeyCode.Mouse4, "M4" }, { KeyCode.Mouse5, "M5" }, { KeyCode.Backspace, "BS" }, { KeyCode.Period, "." }, { KeyCode.BackQuote, "`" }, { KeyCode.Slash, "/" }, { KeyCode.Semicolon, ";" }, { KeyCode.Backslash, "\\" } };
 
     // Camera Sensitivity
     public Slider CameraSensitivitySlider;
@@ -131,14 +137,14 @@ public class UniversalSettingsController : MonoBehaviour
         
         // Loads player volume preference (default is 50%)
         float voiceVolume = PlayerPrefs.GetFloat("VoiceVolume", 0.5f);
-        VoiceVolumeSlider.value = voiceVolume;
-        HandleVoiceVolumeDragged(voiceVolume);
+        VoiceChatVolumeSlider.value = voiceVolume;
+        HandleVoiceChatVolumeDragged(voiceVolume);
 
         int voiceIndex = PlayerPrefs.GetInt("VoiceChatOptions", 0);
-        VoiceOptionDropdown.value = voiceIndex;
-        HandleVoiceDropdownClicked(voiceIndex);
+        VoiceChatOptionDropdown.value = voiceIndex;
+        HandleVoiceChatDropdownClicked(voiceIndex);
         
-        KeyCode pushToTalkKey = (KeyCode)Enum.Parse(typeof(KeyCode), PlayerPrefs.GetString("PushToTalkButton", "T"));
+        KeyCode pushToTalkKey = (KeyCode)Enum.Parse(typeof(KeyCode), PlayerPrefs.GetString("PushToTalkButton", "V"));
         SetPushToTalkKey(pushToTalkKey);
 
         // Loads player VSync preference (default is true if nothing is saved)
@@ -182,8 +188,9 @@ public class UniversalSettingsController : MonoBehaviour
         MasterVolumeSlider.onValueChanged.AddListener(HandleMasterVolumeDragged);
         MusicVolumeSlider.onValueChanged.AddListener(HandleMusicVolumeDragged);
         SFXVolumeSlider.onValueChanged.AddListener(HandleSFXVolumeDragged);
-        VoiceVolumeSlider.onValueChanged.AddListener(HandleVoiceVolumeDragged);
-        VoiceOptionDropdown.onValueChanged.AddListener(HandleVoiceDropdownClicked);
+        VoiceChatVolumeSlider.onValueChanged.AddListener(HandleVoiceChatVolumeDragged);
+        VoiceChatOptionDropdown.onValueChanged.AddListener(HandleVoiceChatDropdownClicked);
+        PushToTalkKeybindButton.onClick.AddListener(OnCheckForPushToTalkKeybindClick);
         CameraSensitivitySlider.onValueChanged.AddListener(HandleCameraSensitivityDragged);
         BrightnessSlider.onValueChanged.AddListener(HandleBrightnessSliderDragged);
         HUDVisibilityDropdown.onValueChanged.AddListener(HandleHUDDropdownClicked);
@@ -364,13 +371,13 @@ public class UniversalSettingsController : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    public void HandleVoiceVolumeDragged(float volume)
+    public void HandleVoiceChatVolumeDragged(float volume)
     {
         MasterMixer.SetFloat("Voice", 20 * Mathf.Log10(Mathf.Max(volume, 0.0001f)));
 
         // Updates volume text
         int percent = Mathf.RoundToInt(volume * 100);
-        ActualVoiceVolumeLabel.text = percent.ToString();
+        ActualVoiceChatVolumeLabel.text = percent.ToString();
 
         // Saves player preference
         PlayerPrefs.SetFloat("VoiceVolume", volume);
@@ -379,77 +386,54 @@ public class UniversalSettingsController : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    public VoiceChat myVoiceChat = null;
-    public void HandleVoiceDropdownClicked(int index)
+    private VoiceChat GetVoiceChat()
     {
-
-        if (myVoiceChat == null)
+        foreach (GameObject plr in GameObject.FindGameObjectsWithTag("Player"))
         {
-            //Debug.Log("Setting New Voice Chat");
-            VoiceChat[] voiceChats = GameObject.FindObjectsByType<VoiceChat>();
-            myVoiceChat = null;
-
-            foreach (VoiceChat voiceChat in voiceChats)
+            if (plr.GetComponent<NetworkObject>() != null && plr.GetComponent<NetworkObject>().IsOwner)
             {
-                if (voiceChat.IsOwner)
-                {
-                    myVoiceChat = voiceChat;
-                    break;
-                }
+                return plr.GetComponent<VoiceChat>();
             }
         }
+
+        return null;
+    }
+
+    public void HandleVoiceChatDropdownClicked(int index)
+    {
+        // Apply settings
+        VoiceChat myVoiceChat = GetVoiceChat();
         if (myVoiceChat != null)
         {
-            myVoiceChat.setUseVoice(true);
-            myVoiceChat.setVoiceActivated(false);
-            if (index == 0)
-            {
-                myVoiceChat.setVoiceActivated(true);
-            }
-            else if (index == 2)
-            {
-                myVoiceChat.setUseVoice(false);
-            }
-
+           myVoiceChat.SetVoiceSetting(index);
         }
+
         // Saves player preferences
         PlayerPrefs.SetInt("VoiceChatOptions", index);
 
         // Writes changes to disk
         PlayerPrefs.Save();
 
-        PushToTalkButton.GetComponent<UnityEngine.UI.Button>().interactable = (index == 1);
-        PushToTalkButton.SetActive(index == 1);
-        PushToTalkLabel.gameObject.SetActive(index == 1);
-    }
-
-    public void HandlePushToTalkClicked()
-    {
-        waitingForInput = true;
+        PushToTalkKeybindGroup.gameObject.SetActive(index == 2);
     }
 
     public void SetPushToTalkKey(KeyCode key)
     {
-        PushToTalkLabel.text = key.ToString();
-
-        if (myVoiceChat == null)
+        if (KEYCODE_ABBREVIATIONS.ContainsKey(key) == true)
         {
-            //Debug.Log("Setting New Voice Chat");
-            VoiceChat[] voiceChats = GameObject.FindObjectsByType<VoiceChat>();
-            myVoiceChat = null;
-
-            foreach (VoiceChat voiceChat in voiceChats)
-            {
-                if (voiceChat.IsOwner)
-                {
-                    myVoiceChat = voiceChat;
-                    break;
-                }
-            }
+            ActualPushToTalkKeybindLabel.text = KEYCODE_ABBREVIATIONS[key];
         }
         else
         {
-            myVoiceChat.setPushToTalkKey(key);
+            ActualPushToTalkKeybindLabel.text = key.ToString();
+        }
+        PushToTalkKeybindGroup.alpha = 1.0f;
+
+        // Apply settings
+        VoiceChat myVoiceChat = GetVoiceChat();
+        if (myVoiceChat != null)
+        {
+            myVoiceChat.SetPushToTalkKey(key);
         }
 
         // Saves player preferences
@@ -459,27 +443,56 @@ public class UniversalSettingsController : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-
-    //Dont like having this here
-    bool waitingForInput = false;
-    void OnGUI()
+    public void OnCheckForPushToTalkKeybindClick()
     {
-        if (waitingForInput)
+        if (PushToTalkKeybindCoroutine == null)
         {
-            //Debug.Log("Waiting for key input");
-            if (Input.anyKey)
-            {
-                KeyCode key = Event.current.keyCode;
-                SetPushToTalkKey(key);
-                waitingForInput = false;
-
-            }
+            PushToTalkKeybindCoroutine = StartCoroutine(PushToTalkKeybindChecker());
+        }
+        else
+        {
+            StopCoroutine(PushToTalkKeybindCoroutine);
+            PushToTalkKeybindCoroutine = null;
+            PushToTalkKeybindGroup.alpha = 1.0f;
         }
     }
 
-    public int GetVoiceDropDown()
+    IEnumerator PushToTalkKeybindChecker()
     {
-        return 0;
+        float elapsedTime = 0.0f;
+        while (PushToTalkKeybindGroup.gameObject.activeInHierarchy == true)
+        {
+            elapsedTime += Time.deltaTime;
+
+            // Flash field
+            if (Mathf.PingPong(elapsedTime, 0.2f) > 0.1f)
+            {
+                PushToTalkKeybindGroup.alpha = 1.0f;
+            }
+            else
+            {
+                PushToTalkKeybindGroup.alpha = 0.2f;
+            }
+
+            // Check for input
+            if (Input.anyKey)
+            {
+                for (int i = 0; i < PUSH_TO_TALK_KEYBIND_CANDIDATE_BUTTONS.Length; i++)
+                {
+                    if (Input.GetKeyDown(PUSH_TO_TALK_KEYBIND_CANDIDATE_BUTTONS[i]))
+                    {
+                        SetPushToTalkKey(PUSH_TO_TALK_KEYBIND_CANDIDATE_BUTTONS[i]);
+                        PushToTalkKeybindCoroutine = null;
+                        yield break;
+                    }
+                }
+            }
+
+            yield return null;
+        }
+
+        PushToTalkKeybindGroup.alpha = 1.0f;
+        PushToTalkKeybindCoroutine = null;
     }
 
     public float GetSFXVolume()

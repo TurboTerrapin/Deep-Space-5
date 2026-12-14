@@ -19,7 +19,7 @@ public class CampaignLobbyController : MonoBehaviour
     [SerializeField]
     private GameObject FriendUITemplate = null;
     private List<GameObject> FriendObjects = new List<GameObject>();
-    
+
     public List<TextMeshProUGUI> JoinedPlayersList = new List<TextMeshProUGUI>();
     public List<TextMeshProUGUI> JoinedNumbersList = new List<TextMeshProUGUI>();
 
@@ -117,18 +117,20 @@ public class CampaignLobbyController : MonoBehaviour
     private void UpdateLobbyList()
     {
         //Add however many friends are in the lobby
-        List<string> lobbyMembers = LobbyHandler.getPlayerNamesInLobby();
+        List<string> lobbyMembers = LobbyHandler.getPlayerSteamNamesInLobby();
         bool[] lobbyConnections = LobbyHandler.getPlayersConnectedInLobby();
         for (int i = 0; i < 4; i++)
         {
             float a = 0.2f;
+            string playerName = lobbyMembers[i];
             if (lobbyConnections[i] == true)
             {
                 a = 1.0f;
             }
-            JoinedPlayersList[i].text = lobbyMembers[i];
-            JoinedPlayersList[i].color = new UnityEngine.Color(1.0f, 1.0f, 1.0f, a);
-            JoinedNumbersList[i].color = new UnityEngine.Color(1.0f, 1.0f, 1.0f, a);
+
+            JoinedPlayersList[i].text = playerName;
+            JoinedPlayersList[i].GetComponent<CanvasGroup>().alpha = a;
+            JoinedPlayersList[i].transform.GetChild(1).gameObject.SetActive(!string.IsNullOrEmpty(lobbyMembers[i]));
         }
 
         //Only update list if a lobby exists
@@ -190,7 +192,7 @@ public class CampaignLobbyController : MonoBehaviour
             HandleDifficultyChange();
         }
     }
-    
+
     //Fires whenever SteamFriends detects a change in any friend's state (maybe?)
     private Action<Friend> OnFriendChange()
     {

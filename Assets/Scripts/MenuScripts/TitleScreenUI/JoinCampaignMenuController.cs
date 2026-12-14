@@ -59,18 +59,33 @@ public class JoinCampaignMenuController : MonoBehaviour
 
     public void UpdateJoinableLobbiesList()
     {
-        //Clear existing lobby entries
-        foreach (GameObject lobby in LobbyObjects)
+        //Handle existing lobby entries (either update or delete them)
+        List<Lobby> potentialLobbies = CheckLobbies.GetPrivateLobbies();
+        for (int i = 0; i < LobbyObjects.Count; i++)
         {
-            Destroy(lobby.gameObject);
+            bool matchFound = false;
+            FriendJoinWithButton friendJoinWithButton = LobbyObjects[i].GetComponent<FriendJoinWithButton>();
+            Lobby lobby = friendJoinWithButton.GetLobby();
+            for (int k = 0; k < potentialLobbies.Count; k++)
+            {
+                if (lobby.Id == potentialLobbies[k].Id)
+                {
+                    friendJoinWithButton.SetLobby(potentialLobbies[k], this);
+                    potentialLobbies.Remove(potentialLobbies[k]);
+                    matchFound = true; 
+                    break;
+                }
+            }
+            if (matchFound == false)
+            {
+                GameObject lobbyObject = LobbyObjects[i];
+                LobbyObjects.Remove(lobbyObject);
+                Destroy(lobbyObject);
+            }
         }
-        LobbyObjects.Clear();
-
-        //Get invitable friends
-        List<Lobby> joinableLobbies = CheckLobbies.GetPrivateLobbies();
 
         //Display invitable friends
-        foreach (Lobby lobby in joinableLobbies)
+        foreach (Lobby lobby in potentialLobbies)
         {
             GameObject lobbyObject = Instantiate<GameObject>(LobbyUITemplate, LobbyListBox.transform);
             lobbyObject.GetComponent<FriendJoinWithButton>().SetLobby(lobby, this);
@@ -78,7 +93,7 @@ public class JoinCampaignMenuController : MonoBehaviour
         }
 
         //If no lobbies, make it known
-        NoLobbiesFoundLabel.SetActive(joinableLobbies.Count == 0);
+        NoLobbiesFoundLabel.SetActive(LobbyObjects.Count == 0);
     }
 
     public void HandleXButtonClick()

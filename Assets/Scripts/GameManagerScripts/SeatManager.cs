@@ -250,6 +250,19 @@ public class SeatManager : NetworkBehaviour
         }
     }
 
+    //returns index of player's occupied seat or -1 if not seated
+    public int getCurrentSeat(ulong steam_id)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            if (occupied_seats[i] == steam_id)
+            {
+                return i;        
+            }
+        }
+        return -1;
+    }
+
     public void reflectPowerChange()
     {
         bool ship_has_power = ReferenceAssistor.Instance.power_manager.getShipHasPower();
@@ -456,6 +469,7 @@ public class SeatManager : NetworkBehaviour
             curr_seats[i] = occupied_seats[i] > 0;
         }
         power_control.updatePlayerNotifiers(seat, curr_seats);
+        PrimaryScript.Instance.getSecondaryScript().updateVoiceChatIndicatorColor(occupant_steam_id);
     }
 
     [Rpc(SendTo.Everyone)]
