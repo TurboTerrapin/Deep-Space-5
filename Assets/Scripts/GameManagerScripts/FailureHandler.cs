@@ -43,7 +43,9 @@ public class FailureHandler : NetworkBehaviour
     private Material[][] enabledShipMaterials = new Material[4][];
     private Material[][] disabledShipMaterials = new Material[4][];
 
+    public Texture[] speakerTextures = new Texture[3];
     public TMP_Text[] playerNames;
+    public UnityEngine.UI.RawImage[] playerSpeakerIcons;
     public TMP_Text[] playerVotes;
     public TMP_Text notEnoughPlayersText;
     private List<ulong> playerSteamIDs = new List<ulong>();
@@ -109,14 +111,17 @@ public class FailureHandler : NetworkBehaviour
         }
 
         // print report
-        StartCoroutine(printReport(lobbyNames, lobbySteamIDs, stardate, msg, caught));
+        StartCoroutine(printReport(lobbyNames, stardate, msg, caught));
     }
 
     // play animation then print star date and message (2-3 sentences)
-    IEnumerator printReport(List<string> lobbyNames, List<ulong> lobbySteamIDs, string stardate, string msg, bool caught)
+    IEnumerator printReport(List<string> lobbyNames, string stardate, string msg, bool caught)
     {
         // give a one-second delay
         yield return new WaitForSeconds(1.0f);
+
+        // send out current voice chat state
+        UniversalSettingsController.GetVoiceChat().TransmitVoiceChatSetting();
 
         // play explosion animation if not caught, otherwise play caught animation
         if (caught == false)
@@ -151,6 +156,7 @@ public class FailureHandler : NetworkBehaviour
             else
             {
                 playerNames[i].text = "";
+                playerSpeakerIcons[i].gameObject.SetActive(false);
                 playerVotes[i].text = "";
             }
         }
@@ -207,6 +213,7 @@ public class FailureHandler : NetworkBehaviour
         {
             case 0:
                 playerVotes[plrIndex].text = "Not Ready";
+
                 playerVotes[plrIndex].color = Color.white;
                 break;
             case 1:
@@ -215,6 +222,8 @@ public class FailureHandler : NetworkBehaviour
                 break;
             case 2:
                 playerVotes[plrIndex].text = "Left Lobby";
+                playerSpeakerIcons[plrIndex].color = Color.red;
+                playerSpeakerIcons[plrIndex].texture = speakerTextures[0];
                 playerVotes[plrIndex].color = Color.red;
                 break;
         }
@@ -351,6 +360,16 @@ public class FailureHandler : NetworkBehaviour
                 HandlePlayerStateChange(playerSteamIDs[i], 2);
             }
         }
+    }
+
+    public void OnPlayerSpeakingChange(ulong steamId, int speakingStatus)
+    {
+        int playerIndex = playerSteamIDs.IndexOf(steamId);
+        if (playerIndex == -1 || playerStates[playerIndex] == 2)
+        {
+            return;
+        }
+        playerSpeakerIcons[playerIndex].texture = speakerTextures[speakingStatus];
     }
 
     public void HandleRightArrowClick()

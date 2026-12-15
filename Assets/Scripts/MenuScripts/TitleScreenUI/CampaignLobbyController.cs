@@ -20,8 +20,8 @@ public class CampaignLobbyController : MonoBehaviour
     private GameObject FriendUITemplate = null;
     private List<GameObject> FriendObjects = new List<GameObject>();
 
+    public Texture[] SpeakerTextures = new Texture[3];
     public List<TextMeshProUGUI> JoinedPlayersList = new List<TextMeshProUGUI>();
-    public List<TextMeshProUGUI> JoinedNumbersList = new List<TextMeshProUGUI>();
 
     private LobbyHandler LobbyHandler;
 
@@ -127,6 +127,10 @@ public class CampaignLobbyController : MonoBehaviour
             {
                 a = 1.0f;
             }
+            else
+            {
+                JoinedPlayersList[i].transform.GetChild(1).GetComponent<UnityEngine.UI.RawImage>().texture = SpeakerTextures[0];
+            }
 
             JoinedPlayersList[i].text = playerName;
             JoinedPlayersList[i].GetComponent<CanvasGroup>().alpha = a;
@@ -149,6 +153,15 @@ public class CampaignLobbyController : MonoBehaviour
         {
             DeactivateEngageButton();
             DeactivateDifficultyGroup();
+        }
+    }
+
+    public void OnPlayerSpeakingChange(ulong steamId, int speakingStatus)
+    {
+        int playerIndex = LobbyHandler.getPlayerIndex(steamId);
+        if (playerIndex >= 0)
+        {
+            JoinedPlayersList[playerIndex].transform.GetChild(1).gameObject.GetComponent<UnityEngine.UI.RawImage>().texture = SpeakerTextures[speakingStatus];
         }
     }
 

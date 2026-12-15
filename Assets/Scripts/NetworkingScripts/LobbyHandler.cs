@@ -31,7 +31,7 @@ public class LobbyHandler : NetworkBehaviour
         public ulong steam_id;
         public ulong client_id;
         public string steam_name;
-        public int voice_chat_status = 0; //0 = muted, 1 = not talking, 2 = talking
+        public VoiceChat voice_chat = null;
 
         public PlayerInfo(int jo, ulong s_id, ulong c_id, string s_name)
         {
@@ -253,7 +253,7 @@ public class LobbyHandler : NetworkBehaviour
     public void onSteamLobbySuccessfullyCreated()
     {
         player_infos[SteamClient.SteamId].client_id = 0;
-        onLobbyUpdate();
+        transmitCurrentLobby();
     }
 
     private void onSteamLobbyJoined(Lobby l, Friend f)
@@ -342,6 +342,24 @@ public class LobbyHandler : NetworkBehaviour
         }
     }
 
+    private void attemptToAssignVoiceChatToPlayer(ulong steam_id)
+    {
+        if (player_infos.ContainsKey(steam_id) == false || player_infos[steam_id].voice_chat != null || player_infos[steam_id].client_id == ulong.MaxValue)
+        {
+            return;
+        }
+
+        foreach (GameObject plr in GameObject.FindGameObjectsWithTag("Player"))
+        {
+            if (plr.GetComponent<NetworkObject>() != null && plr.GetComponent<NetworkObject>().OwnerClientId == player_infos[steam_id].client_id)
+            {
+                player_infos[steam_id].voice_chat = plr.GetComponent<VoiceChat>();
+                player_infos[steam_id].voice_chat.AssignSteamID(steam_id);
+                break;
+            }
+        }
+    }
+
     //called when a player's connection is added or updated to the Steam or NetworkManager lobby
     [Rpc(SendTo.Everyone)]
     private void lobbyConnectionUpdateRPC(int join_order, ulong steam_id, ulong client_id, string steam_name)
@@ -358,7 +376,19 @@ public class LobbyHandler : NetworkBehaviour
             player_infos[steam_id].steam_name = steam_name;
         }
 
+        attemptToAssignVoiceChatToPlayer(steam_id);
         onLobbyUpdate();
+
+        VoiceChat voice_chat;
+        if (player_infos.ContainsKey(SteamClient.SteamId) == true && player_infos[SteamClient.SteamId].voice_chat != null)
+        {
+            voice_chat = player_infos[SteamClient.SteamId].voice_chat;
+        }
+        else
+        {
+            voice_chat = UniversalSettingsController.GetVoiceChat();
+        }
+        voice_chat.TransmitVoiceChatSetting();
     }
 
     //called when a player is disconnected from the Steam or NetworkManager lobby

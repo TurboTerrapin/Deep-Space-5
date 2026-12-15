@@ -4,7 +4,7 @@
     - Handles sending compressed packets to other players
     - Triggers notification displays for when the corresponding client is talking
     Contributor(s): schouffy, John Aylward, Jake Schott
-    Last Updated: 12/12/2026
+    Last Updated: 12/15/2026
 */
 
 using Steamworks;
@@ -54,6 +54,7 @@ public class VoiceChat : NetworkBehaviour
     private KeyCode pushToTalkKey = KeyCode.V;
 
     private ulong speakerSteamId = 0;
+    private int currentVoiceIndicator = 0; //0 microphone off, 1 microphone on but not speaking, 2 microphone on and speaking
     private float playerNotificationTime = PLAYER_UI_NOTIFICATION_TIME;
     private Coroutine playerNotificationCoroutine = null;
 
@@ -81,6 +82,8 @@ public class VoiceChat : NetworkBehaviour
 
         if (IsOwner) //setup speaker
         {
+            SetVoiceSetting(UniversalSettingsController.GetVoiceChatSetting());
+            SetPushToTalkKey(UniversalSettingsController.GetPushToTalkKeybind());
             voiceStream = new MemoryStream();
             gateCompressedStream = new MemoryStream();
             gateUncompressedStream = new MemoryStream();
@@ -113,6 +116,13 @@ public class VoiceChat : NetworkBehaviour
         base.OnNetworkDespawn();
     }
 
+    //called by LobbyHandler
+    public void AssignSteamID(ulong steamId)
+    {
+        speakerSteamId = steamId;
+        SetVoiceSetting(voiceSetting);
+    }
+
     //runs every frame by the local player only
     IEnumerator VoiceListen()
     {
@@ -129,7 +139,7 @@ public class VoiceChat : NetworkBehaviour
 
             if (voiceSetting == 2)
             {
-                VoiceChatIndicatorUpdate(SteamUser.VoiceRecord);
+                HandleVoiceIndicatorChange(SteamUser.VoiceRecord ? 2 : 0);
             }
 
             while (SteamUser.HasVoiceData)
@@ -275,44 +285,58 @@ public class VoiceChat : NetworkBehaviour
         }
     }
 
-    //helper function for updating UI indicators
-    private void VoiceChatIndicatorUpdate(bool visible)
+    private void HandleVoiceIndicatorChange(int speakingStatus)
     {
+        //only update if different from current status
+        if (speakingStatus == currentVoiceIndicator)
+        {
+            return;
+        }
+        currentVoiceIndicator = speakingStatus;
+
+        VoiceChatIndicatorUpdate();
+    }
+
+    //helper function for updating UI indicators
+    private void VoiceChatIndicatorUpdate()
+    {
+        //only continue if Steam ID has been set
         if (speakerSteamId == 0)
         {
-            if (GameObject.Find("LobbyHandler") != null)
-            {
-                speakerSteamId = GameObject.Find("LobbyHandler").GetComponent<LobbyHandler>().getPlayerSteamID(GetComponent<NetworkObject>().OwnerClientId);
-            }
-            else
-            {
-                return;
-            }
+            return;
         }
+
+        //update depending on current view
         if (PrimaryScript.Instance != null)
         {
-            PrimaryScript.Instance.GetComponent<SecondaryScript>().updateVoiceChatIndicator(speakerSteamId, visible);
+            PrimaryScript.Instance.GetComponent<SecondaryScript>().updateVoiceChatIndicator(speakerSteamId, (currentVoiceIndicator == 2));
+            ReferenceAssistor.Instance.failure_handler.OnPlayerSpeakingChange(speakerSteamId, currentVoiceIndicator);
         }
         else
         {
             GameObject campaignLobby = GameObject.Find("CampaignLobby");
             if (campaignLobby != null)
             {
-                //campaignLobby.GetComponent<CampaignLobbyController>().
+                campaignLobby.GetComponent<CampaignLobbyController>().OnPlayerSpeakingChange(speakerSteamId, currentVoiceIndicator);
             }
         }
+    }
+
+    public void TransmitVoiceChatSetting()
+    {
+        TransmitVoiceSettingRPC(voiceSetting);
     }
 
     //runs as long as local player is speaking to preserve notifications
     IEnumerator NotificationPlayer()
     {
-        VoiceChatIndicatorUpdate(true);
+        HandleVoiceIndicatorChange(2);
         while (playerNotificationTime > 0f)
         {
             playerNotificationTime = Mathf.Max(0.0f, playerNotificationTime - Time.deltaTime);
             yield return null;
         }
-        VoiceChatIndicatorUpdate(false);
+        HandleVoiceIndicatorChange(2 - voiceSetting);
 
         playerNotificationCoroutine = null;
     }
@@ -403,8 +427,7 @@ public class VoiceChat : NetworkBehaviour
         }
     }
 
-    //called by UniversalSettingsController
-    public void SetVoiceSetting(int setting)
+    private void SetVoiceSetting(int setting)
     {
         voiceSetting = setting;
         if (setting == 0)
@@ -414,13 +437,32 @@ public class VoiceChat : NetworkBehaviour
                 StopCoroutine(playerNotificationCoroutine);
                 playerNotificationCoroutine = null;
             }
-            VoiceChatIndicatorUpdate(false);
+            currentVoiceIndicator = 0;
         }
+        else if (setting == 1)
+        {
+            currentVoiceIndicator = (playerNotificationCoroutine == null ? 1 : 2);
+        }
+        else
+        {
+            if (IsOwner == false)
+            {
+                currentVoiceIndicator = (playerNotificationCoroutine == null ? 0 : 2);
+            }
+        }
+        VoiceChatIndicatorUpdate();
     }
 
     //called by UniversalSettingsController
     public void SetPushToTalkKey(KeyCode key)
     {
         pushToTalkKey = key;
+    }
+
+    //called by UniversalSettingsController and LobbyHandler
+    [Rpc(SendTo.Everyone)]
+    public void TransmitVoiceSettingRPC(int setting)
+    {
+        SetVoiceSetting(setting);
     }
 }

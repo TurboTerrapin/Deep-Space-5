@@ -66613,12 +66613,15 @@ MonoBehaviour:
   DifficultyToggleGroup: {fileID: 1976199947}
   EngageButton: {fileID: 1604317376}
   FriendUITemplate: {fileID: 6776574227381304737, guid: ab35206251bb04258b6947a546fefedc, type: 3}
+  SpeakerTextures:
+  - {fileID: 2800000, guid: 0b2fb3f5852bf2747acb8711c41cb9e9, type: 3}
+  - {fileID: 2800000, guid: 1ba4c7e58272be0489ab2ee8dcf4a5e9, type: 3}
+  - {fileID: 2800000, guid: 34d14298ac68d4e4a9b4494cff5601fd, type: 3}
   JoinedPlayersList:
   - {fileID: 1781186949}
   - {fileID: 324334266}
   - {fileID: 1043094634}
   - {fileID: 1292342492}
-  JoinedNumbersList: []
 --- !u!222 &800968602
 CanvasRenderer:
   m_ObjectHideFlags: 0

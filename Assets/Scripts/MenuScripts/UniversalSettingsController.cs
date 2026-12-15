@@ -140,11 +140,11 @@ public class UniversalSettingsController : MonoBehaviour
         VoiceChatVolumeSlider.value = voiceVolume;
         HandleVoiceChatVolumeDragged(voiceVolume);
 
-        int voiceIndex = PlayerPrefs.GetInt("VoiceChatOptions", 0);
+        int voiceIndex = GetVoiceChatSetting();
         VoiceChatOptionDropdown.value = voiceIndex;
         HandleVoiceChatDropdownClicked(voiceIndex);
-        
-        KeyCode pushToTalkKey = (KeyCode)Enum.Parse(typeof(KeyCode), PlayerPrefs.GetString("PushToTalkButton", "V"));
+
+        KeyCode pushToTalkKey = GetPushToTalkKeybind();
         SetPushToTalkKey(pushToTalkKey);
 
         // Loads player VSync preference (default is true if nothing is saved)
@@ -386,7 +386,7 @@ public class UniversalSettingsController : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    private VoiceChat GetVoiceChat()
+    public static VoiceChat GetVoiceChat()
     {
         foreach (GameObject plr in GameObject.FindGameObjectsWithTag("Player"))
         {
@@ -405,7 +405,7 @@ public class UniversalSettingsController : MonoBehaviour
         VoiceChat myVoiceChat = GetVoiceChat();
         if (myVoiceChat != null)
         {
-           myVoiceChat.SetVoiceSetting(index);
+           myVoiceChat.TransmitVoiceSettingRPC(index);
         }
 
         // Saves player preferences
@@ -493,6 +493,16 @@ public class UniversalSettingsController : MonoBehaviour
 
         PushToTalkKeybindGroup.alpha = 1.0f;
         PushToTalkKeybindCoroutine = null;
+    }
+
+    public static int GetVoiceChatSetting()
+    {
+        return PlayerPrefs.GetInt("VoiceChatOptions", 0);
+    }
+
+    public static KeyCode GetPushToTalkKeybind()
+    {
+        return (KeyCode)Enum.Parse(typeof(KeyCode), PlayerPrefs.GetString("PushToTalkButton", "V"));
     }
 
     public float GetSFXVolume()
