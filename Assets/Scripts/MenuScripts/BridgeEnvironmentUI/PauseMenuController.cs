@@ -11,6 +11,28 @@ public class PauseMenuController : MonoBehaviour
     public GameObject ControlsMenu;
     public GameObject SettingsMenu;
     public GameObject ConfirmQuitMenu;
+    public GameObject PlayerStatuses;
+
+    private void UpdatePlayerStatuses(bool active)
+    {
+        if (PlayerStatuses == null)
+        {
+            return;
+        }
+
+        PlayerStatuses.SetActive(active);
+    }
+
+    private void OnEnable()
+    {
+        UpdatePlayerStatuses(true);
+    }
+
+    public void Unpause()
+    {
+        UpdatePlayerStatuses(false);
+        SwitchTo(transform.parent.gameObject);
+    }
 
     public void HandleResumeButtonClick()
     {

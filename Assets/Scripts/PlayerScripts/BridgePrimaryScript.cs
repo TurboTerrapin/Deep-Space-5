@@ -6,15 +6,63 @@
     - Sends user inputs to control script if looking at said control and within RAYCAST_RANGE
     - Handles transmitting IK targets for hand movement animations
     Contributor(s): Jake Schott, John Aylward
-    Last Updated: 11/19/2026
+    Last Updated: 12/16/2026
 */
 
 using System.Collections;
+using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 public class BridgePrimaryScript : PrimaryScript
 {
     private bool standing_mode_only = false;
+    private List<ulong> player_steam_ids = null;
+    private GameObject[] player_statuses = new GameObject[4];
+    private UnityEngine.UI.RawImage[] player_status_speaker_icons = new UnityEngine.UI.RawImage[4];
+    public Texture[] speaker_icon_textures = new Texture[4]; //disconnected, muted, not talking, talking
+
+    public void initializePauseMenuLobby()
+    {
+        LobbyHandler lobby_handler = GameObject.Find("LobbyHandler").GetComponent<LobbyHandler>();
+        player_steam_ids = lobby_handler.getPlayerSteamIDsInLobby();
+        List<string> player_names = lobby_handler.getPlayerSteamNamesInLobby();
+        for (int i = 0; i < 4; i++)
+        {
+            player_statuses[i] = pause_menu.PlayerStatuses.transform.GetChild(i).gameObject;
+            player_statuses[i].SetActive(player_steam_ids[i] != 0);
+            if (player_steam_ids[i] != 0)
+            {
+                player_statuses[i].transform.GetChild(2).GetComponent<TMP_Text>().SetText(player_names[i]);
+                player_status_speaker_icons[i] = player_statuses[i].transform.GetChild(3).GetComponent<UnityEngine.UI.RawImage>();
+            }
+        }
+    }
+
+    public void onPlayerSpeakingChange(ulong steam_id, int speaking_status)
+    {
+        if (player_steam_ids == null)
+        {
+            return;
+        }
+
+        player_status_speaker_icons[player_steam_ids.IndexOf(steam_id)].texture = speaker_icon_textures[speaking_status + 1];
+    }
+
+    public void onPlayerDisconnect(ulong steam_id)
+    {
+        if (player_steam_ids == null)
+        {
+            return;
+        }
+
+        int player_index = player_steam_ids.IndexOf(steam_id);
+        player_status_speaker_icons[player_index].texture = speaker_icon_textures[0];
+        player_status_speaker_icons[player_index].color = Color.red;
+        player_statuses[player_index].transform.GetChild(1).GetComponent<UnityEngine.UI.RawImage>().color = Color.red;
+        player_statuses[player_index].transform.GetChild(2).GetComponent<TMP_Text>().color = Color.red;
+        player_statuses[player_index].GetComponent<CanvasGroup>().alpha = 0.1f;
+    }
 
     public void enableStandingModeOnly()
     {

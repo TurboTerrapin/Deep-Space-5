@@ -7,7 +7,7 @@
     - Handles transmitting IK targets for hand movement animations
     - Handles pausing and unpausing
     Contributor(s): Jake Schott, John Aylward
-    Last Updated: 12/9/2026
+    Last Updated: 12/16/2026
 */
 
 using System.Collections;
@@ -30,10 +30,7 @@ public abstract class PrimaryScript : MonoBehaviour
     protected GameObject default_view;
     protected GameObject minimized_view;
 
-    protected GameObject pause_default_menu;
-    protected GameObject pause_controls_menu;
-    protected GameObject pause_settings_menu;
-    protected GameObject pause_confirm_quit_menu;
+    protected PauseMenuController pause_menu;
 
     protected SecondaryScript secondary_script;
     protected Camera plr_camera; //player's camera
@@ -114,10 +111,7 @@ public abstract class PrimaryScript : MonoBehaviour
         primary_info = player_UI_canvas.transform.GetChild(1).gameObject;
         default_view = primary_info.transform.GetChild(0).gameObject;
         minimized_view = primary_info.transform.GetChild(1).gameObject;
-        pause_default_menu = player_UI_canvas.transform.Find("Pause").GetChild(0).gameObject;
-        pause_settings_menu = pause_default_menu.transform.parent.GetChild(1).gameObject;
-        pause_controls_menu = pause_default_menu.transform.parent.GetChild(2).gameObject;
-        pause_confirm_quit_menu = pause_default_menu.transform.parent.GetChild(3).gameObject;
+        pause_menu = player_UI_canvas.transform.Find("Pause").GetChild(0).GetComponent<PauseMenuController>();
 
         //make an instance so can be referenced
         if (Instance != null)
@@ -346,9 +340,7 @@ public abstract class PrimaryScript : MonoBehaviour
     {
         UnityEngine.Cursor.visible = true;
         UnityEngine.Cursor.lockState = CursorLockMode.None;
-        pause_default_menu.SetActive(true);
-        pause_settings_menu.SetActive(false);
-        pause_controls_menu.SetActive(false);
+        pause_menu.gameObject.SetActive(true);
         secondary_script.checkStationFunctionsInput(true);
         secondary_script.setSecondaryInfoVisibility(false);
         paused = true;
@@ -359,10 +351,7 @@ public abstract class PrimaryScript : MonoBehaviour
     {
         UnityEngine.Cursor.visible = false;
         UnityEngine.Cursor.lockState = CursorLockMode.Locked;
-        pause_default_menu.SetActive(false);
-        pause_settings_menu.SetActive(false);
-        pause_controls_menu.SetActive(false);
-        pause_confirm_quit_menu.SetActive(false);
+        pause_menu.Unpause();
         secondary_script.setSecondaryInfoVisibility(is_active && HUD_setting < 2);
         secondary_script.setPermanentOverlayVisibility(is_active && HUD_setting == 0);
         secondary_script.setSittingOverlayVisibility(is_active && is_sitting && control_check_coroutine != null && HUD_setting == 0);

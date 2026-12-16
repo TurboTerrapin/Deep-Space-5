@@ -311,6 +311,7 @@ public class VoiceChat : NetworkBehaviour
         {
             PrimaryScript.Instance.GetComponent<SecondaryScript>().updateVoiceChatIndicator(speakerSteamId, (currentVoiceIndicator == 2));
             ReferenceAssistor.Instance.failure_handler.OnPlayerSpeakingChange(speakerSteamId, currentVoiceIndicator);
+            ((BridgePrimaryScript)PrimaryScript.Instance).onPlayerSpeakingChange(speakerSteamId, currentVoiceIndicator);
         }
         else
         {

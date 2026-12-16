@@ -223,7 +223,7 @@ public class LobbyHandler : NetworkBehaviour
         for (int i = 0; i < lobby_lineup.Count; i++)
         {
             PlayerInfo player_info = lobby_lineup[i];
-            lobbyConnectionUpdateRPC(player_info.join_order, player_info.steam_id, player_info.client_id, player_info.steam_name);
+            lobbyConnectionRPC(player_info.join_order, player_info.steam_id, player_info.client_id, player_info.steam_name);
         }
         updateDifficultyRPC(difficulty);
     }
@@ -267,12 +267,12 @@ public class LobbyHandler : NetworkBehaviour
         if (player_infos.ContainsKey(f.Id) == false)
         {
             join_order_index++;
-            lobbyConnectionUpdateRPC(join_order_index, f.Id, ulong.MaxValue, f.Name);
+            lobbyConnectionRPC(join_order_index, f.Id, ulong.MaxValue, f.Name);
         }
         else
         {
             PlayerInfo player_info = player_infos[f.Id];
-            lobbyConnectionUpdateRPC(player_info.join_order, f.Id, ulong.MaxValue, player_info.steam_name);
+            lobbyConnectionRPC(player_info.join_order, f.Id, ulong.MaxValue, player_info.steam_name);
         }
     }
 
@@ -324,12 +324,12 @@ public class LobbyHandler : NetworkBehaviour
         if (player_infos.ContainsKey(steam_id) == false)
         {
             join_order_index++;
-            lobbyConnectionUpdateRPC(join_order_index, steam_id, client_id, new Friend(steam_id).Name);
+            lobbyConnectionRPC(join_order_index, steam_id, client_id, new Friend(steam_id).Name);
         }
         else
         {
             PlayerInfo player_info = player_infos[steam_id];
-            lobbyConnectionUpdateRPC(player_info.join_order, steam_id, client_id, player_info.steam_name);
+            lobbyConnectionRPC(player_info.join_order, steam_id, client_id, player_info.steam_name);
         }
 
         //ensure new members are up-to-date
@@ -362,7 +362,7 @@ public class LobbyHandler : NetworkBehaviour
 
     //called when a player's connection is added or updated to the Steam or NetworkManager lobby
     [Rpc(SendTo.Everyone)]
-    private void lobbyConnectionUpdateRPC(int join_order, ulong steam_id, ulong client_id, string steam_name)
+    private void lobbyConnectionRPC(int join_order, ulong steam_id, ulong client_id, string steam_name)
     {
         if (player_infos.ContainsKey(steam_id) == false)
         {
@@ -398,6 +398,10 @@ public class LobbyHandler : NetworkBehaviour
         if (player_infos.ContainsKey(steam_id) == true)
         {
             player_infos.Remove(steam_id);
+            if (PrimaryScript.Instance != null)
+            {
+                ((BridgePrimaryScript)PrimaryScript.Instance).onPlayerDisconnect(steam_id);
+            }
         }
 
         onLobbyUpdate();

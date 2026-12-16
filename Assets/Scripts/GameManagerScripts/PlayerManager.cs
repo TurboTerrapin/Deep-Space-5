@@ -3,7 +3,7 @@
     - Handles loading and managing of players/scenes
     - Handles when a player quits to take them back to the TitleScreen
     Contributor(s): Jake Schott
-    Last Updated: 10/27/2026
+    Last Updated: 12/16/2026
 */
 
 using System.Collections;
@@ -144,6 +144,10 @@ public class PlayerManager : NetworkBehaviour
 
         //inform crew manifest of player name
         ReferenceAssistor.Instance.module_handlers[4].GetComponent<CrewManifest>().reportAsReady();
+
+        //initialize pause menu lobby
+        ((BridgePrimaryScript)PrimaryScript.Instance).initializePauseMenuLobby();
+        UniversalSettingsController.GetVoiceChat().TransmitVoiceChatSetting();
 
         //send out player customization info
         CustomizeCharacterData data = CustomizeCharacterMenu.GetCharacterData();
